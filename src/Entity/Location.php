@@ -80,6 +80,7 @@ class Location
     public function setName(string $name): static
     {
         $this->name = $name;
+
         return $this;
     }// end setName()
 
@@ -97,6 +98,7 @@ class Location
     public function setRoomNumber(string $roomNumber): static
     {
         $this->roomNumber = $roomNumber;
+
         return $this;
     }// end setRoomNumber()
 
@@ -114,6 +116,7 @@ class Location
     public function setDescription(?string $description): static
     {
         $this->description = $description;
+
         return $this;
     }// end setDescription()
 

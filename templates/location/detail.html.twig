@@ -160,4 +160,17 @@
         </div>
     </div>
 </div>
+
+<style>
+@media print {
+    .card.shadow.mb-4, .card-header.bg-info, .card-header.bg-light:not(:first-child),
+    .filter-form, .filter-btn, .reset-btn, .card-footer,
+    nav, header, footer, .sidebar, .navbar,
+    .dropdown, .modal, .toast { display: none !important; }
+    .col-md-8, .col-md-4 { width: 100% !important; flex: 0 0 100% !important; max-width: 100% !important; }
+    .container-fluid { padding: 0; }
+    .card { break-inside: avoid; }
+    body { background: #fff; }
+}
+</style>
 {% endblock %}

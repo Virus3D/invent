@@ -19,13 +19,18 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\BatchActionDto;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
-use Symfony\Component\HttpFoundation\JsonResponse;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 final class LocationCrudController extends AbstractCrudController
@@ -69,6 +74,7 @@ final class LocationCrudController extends AbstractCrudController
         yield TextField::new('name')->setSortable(false)->setColumns(8);
         yield TextField::new('roomNumber')->setSortable(false)->setColumns(4);
         yield TextField::new('description')->hideOnIndex()->setColumns(12);
+
         // Вычисляемое поле (только на index).
         if (Crud::PAGE_INDEX === $pageName) {
             yield IntegerField::new('inventoryItemsCount')
@@ -95,8 +101,16 @@ final class LocationCrudController extends AbstractCrudController
      */
     public function configureActions(Actions $actions): Actions
     {
-        return $actions
-            ->add(Crud::PAGE_INDEX, Action::DETAIL);
+        $printAction = Action::new('printCard', 'Печать', 'bi bi-printer')
+            ->linkToCrudAction('printCard')
+            ->setHtmlAttributes(['target' => '_blank']);
+
+        $exportExcelAction = Action::new('exportExcel', 'Выгрузить в Excel', 'bi bi-file-earmark-excel')
+            ->linkToCrudAction('exportExcel');
+
+        return parent::configureActions($actions)
+            ->add(Crud::PAGE_DETAIL, $printAction)
+            ->add(Crud::PAGE_DETAIL, $exportExcelAction);
     }// end configureActions()
 
     /**
@@ -125,6 +139,7 @@ final class LocationCrudController extends AbstractCrudController
 
         if ($response instanceof KeyValueStore) {
             $entities = $response->get('entities');
+
             foreach ($entities as $entity) {
                 /**
                  * Location.
@@ -134,16 +149,18 @@ final class LocationCrudController extends AbstractCrudController
                 $location = $entity->getInstance();
                 // Получаем коллекцию полей, обработанных EasyAdmin.
                 $fields = $entity->getFields();
+
                 // Ищем поле с property 'inventoryItemsCount' или 'furnituresCount' и устанавливаем значение.
                 foreach ($fields as $field) {
                     if ('inventoryItemsCount' === $field->getProperty()) {
                         $field->setValue($location->getInventoryItems()->count());
                     }
+
                     if ('furnituresCount' === $field->getProperty()) {
                         $field->setValue($location->getFurnitures()->count());
                     }
                 }
-            }
+            }// end foreach
         }// end if
 
         return $response;
@@ -163,6 +180,7 @@ final class LocationCrudController extends AbstractCrudController
          * @var Location $location
          */
         $location = $context->getEntity()->getInstance();
+
         if (!$location instanceof Location) {
             throw $this->createNotFoundException();
         }
@@ -202,6 +220,7 @@ final class LocationCrudController extends AbstractCrudController
              * @var Location|null $location
              */
             $location = $repository->find($entityId);
+
             if (null === $location) {
                 continue;
             }
@@ -214,7 +233,7 @@ final class LocationCrudController extends AbstractCrudController
 
             // Удаляем локацию (flush будет в конце).
             $this->deleteEntity($entityManager, $location);
-        }
+        }// end foreach
 
         $entityManager->flush();
 
@@ -222,4 +241,95 @@ final class LocationCrudController extends AbstractCrudController
             $this->adminUrlGenerator->setController(self::class)->setAction('index')->generateUrl()
         );
     }// end batchDelete()
+
+    /**
+     * Печать карточки местоположения.
+     */
+    #[AdminRoute]
+    public function printCard(AdminContext $context): Response
+    {
+        $location = $context->getEntity()->getInstance();
+
+        $groupedFurniture = [];
+
+        foreach ($location->getFurnitures() as $item) {
+            $name = $item->getName();
+            $inventoryNumber = (string) ($item->getInventoryNumber() ?? '—');
+            $status = $item->getStatus()?->value ?? '—';
+            $category = (string) ($item->getCategory()?->value ?? '—');
+            $quantity = 1;
+
+            $groupKey = implode('|', [$name, $inventoryNumber, $status, $category]);
+
+            if (!isset($groupedFurniture[$groupKey])) {
+                $groupedFurniture[$groupKey] = [
+                    'name'            => $name,
+                    'inventoryNumber' => $inventoryNumber,
+                    'status'          => $status,
+                    'category'        => $category,
+                    'quantity'        => 0,
+                ];
+            }
+
+            $groupedFurniture[$groupKey]['quantity'] += $quantity;
+        }// end foreach
+
+        return $this->render(
+            'location/print.html.twig',
+            [
+                'location'         => $location,
+                'groupedFurniture' => array_values($groupedFurniture),
+            ]
+        );
+    }// end printCard()
+
+    /**
+     * Выгрузка карточки местоположения в Excel.
+     */
+    #[AdminRoute]
+    public function exportExcel(AdminContext $context): StreamedResponse
+    {
+        $location = $context->getEntity()->getInstance();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Карточка локации');
+
+        // Подставьте актуальные геттеры вашей сущности Location.
+        $rows = [
+            [
+                'Поле',
+                'Значение',
+            ],
+            [
+                'ID',
+                $location->getId(),
+            ],
+            [
+                'Название',
+                (string) $location,
+            ],
+        ];
+
+        $sheet->fromArray($rows, null, 'A1');
+
+        foreach (range('A', 'B') as $column) {
+            $sheet->getColumnDimension($column)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        $fileName = sprintf('location_%d.xlsx', $location->getId());
+
+        return new StreamedResponse(
+            static function () use ($writer): void {
+                $writer->save('php://output');
+            },
+            Response::HTTP_OK,
+            [
+                'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => sprintf('attachment; filename="%s"', $fileName),
+                'Cache-Control'       => 'max-age=0',
+            ]
+        );
+    }// end exportExcel()
 }// end class

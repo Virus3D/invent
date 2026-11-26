@@ -46,3 +46,5 @@ show:
   no_movement_history: "История перемещений отсутствует"
   shown_objects: "Показано объектов: %count%"
   no_data: "Нет данных"
+  print: "Печать"
+  export_excel: "Экспорт в Excel"

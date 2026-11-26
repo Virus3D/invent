@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Печать карточки #{{ location.id }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 24px;
+            color: #111;
+        }
+        h1, h2 {
+            margin-top: 24px;
+            margin-bottom: 10px;
+        }
+        h1 {
+            margin-top: 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #f5f5f5;
+        }
+        .meta-table th {
+            width: 30%;
+        }
+        .empty-note {
+            color: #666;
+            font-style: italic;
+            margin: 8px 0 20px;
+        }
+        .no-print {
+            margin-bottom: 16px;
+        }
+        @media print {
+            .no-print {
+                display: none;
+            }
+            body {
+                margin: 0;
+            }
+            h2 {
+                page-break-after: avoid;
+            }
+            tr {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+    <div class="no-print">
+        <button type="button" onclick="window.print()">Распечатать</button>
+        <button type="button" onclick="window.close()">Закрыть</button>
+    </div>
+
+    <h1>{{ location }}</h1>
+
+    <h2><i class="bi bi-box-seam"></i> {{ 'show.objects_in_location'|trans(domain: 'location') }}</h2>
+    {% set inventory_items = location.inventoryItems %}
+    {% if inventory_items is not empty %}
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 6%;">№</th>
+                    <th>Наименование</th>
+                    <th style="width: 22%;">Инв. / серийный номер</th>
+                    <th style="width: 14%;">Категория</th>
+                    <th style="width: 20%;">Примечание</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in inventory_items %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>
+                            {{ item.name }}
+                            <sub> {{ item.status|trans }}</sub>
+                        </td>
+                        <td>
+                            {% if item.isOnBalance() %}
+                                {{ item.inventoryNumber }}
+                            {% else %}
+                                {{ 'balance_type.off_balance'|trans(domain: 'messages') }}
+                            {% endif %}
+                             / {{ item.serialNumber ?: '—' }}</td>
+                        <td>{{ item.category|trans }}</td>
+                        <td></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="empty-note">В этой локации инвентарь не числится.</p>
+    {% endif %}
+
+    <h2>Мебель</h2>
+    {% set furniture_items = location.furniture ?? location.furnitures ?? [] %}
+    {% if furniture_items is not empty %}
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 6%;">№</th>
+                    <th>Наименование</th>
+                    <th style="width: 22%;">Инв. номер</th>
+                    <th style="width: 14%;">Категория</th>
+                    <th style="width: 6%;">Кол-во</th>
+                    <th style="width: 20%;">Примечание</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in furniture_items %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>
+                            {{ item.name }}
+                            <sub> {{ item.status|trans }}</sub>
+                        </td>
+                        <td>
+                            {% if item.isOnBalance() %}
+                                {{ item.inventoryNumber }}
+                            {% else %}
+                                {{ 'balance_type.off_balance'|trans(domain: 'messages') }}
+                            {% endif %}
+                        </td>
+                        <td>{{ item.category|trans }}</td>
+                        <td>{{ item.quantity ?? 1 }}</td>
+                        <td></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="empty-note">В этой локации мебель не числится.</p>
+    {% endif %}
+</body>
+</html>
