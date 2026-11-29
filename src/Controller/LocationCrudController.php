@@ -109,6 +109,7 @@ final class LocationCrudController extends AbstractCrudController
             ->linkToCrudAction('exportExcel');
 
         return parent::configureActions($actions)
+            ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->add(Crud::PAGE_DETAIL, $printAction)
             ->add(Crud::PAGE_DETAIL, $exportExcelAction);
     }// end configureActions()
