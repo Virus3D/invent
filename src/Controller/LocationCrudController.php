@@ -267,7 +267,8 @@ final class LocationCrudController extends AbstractCrudController
                     'name'            => $name,
                     'inventoryNumber' => $inventoryNumber,
                     'status'          => $status,
-                    'category'        => $category,
+                    'category'        => $item->getCategory(),
+                    'isOnBalance'     => $item->isOnBalance(),
                     'quantity'        => 0,
                 ];
             }

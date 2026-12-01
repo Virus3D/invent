@@ -105,8 +105,7 @@
     {% endif %}
 
     <h2>Мебель</h2>
-    {% set furniture_items = location.furniture ?? location.furnitures ?? [] %}
-    {% if furniture_items is not empty %}
+    {% if groupedFurniture is not empty %}
         <table>
             <thead>
                 <tr>
@@ -119,7 +118,7 @@
                 </tr>
             </thead>
             <tbody>
-                {% for item in furniture_items %}
+                {% for item in groupedFurniture %}
                     <tr>
                         <td>{{ loop.index }}</td>
                         <td>
@@ -127,7 +126,7 @@
                             <sub> {{ item.status|trans }}</sub>
                         </td>
                         <td>
-                            {% if item.isOnBalance() %}
+                            {% if item.isOnBalance %}
                                 {{ item.inventoryNumber }}
                             {% else %}
                                 {{ 'balance_type.off_balance'|trans(domain: 'messages') }}
