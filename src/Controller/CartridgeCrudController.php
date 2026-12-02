@@ -55,7 +55,8 @@ final class CartridgeCrudController extends AbstractCrudController
             ->overrideTemplate('crud/edit', 'cartridge/edit.html.twig')
             ->overrideTemplate('crud/detail', 'cartridge/detail.html.twig')
             ->showEntityActionsInlined()
-            ->setPaginatorPageSize(50);
+            ->setPaginatorPageSize(50)
+            ->setDefaultRowAction(Action::DETAIL);
     }// end configureCrud()
 
     /**
@@ -141,6 +142,7 @@ final class CartridgeCrudController extends AbstractCrudController
          * @var Cartridge|null $cartridge
          */
         $cartridge = $context->getEntity()->getInstance();
+
         if (!$cartridge instanceof Cartridge) {
             throw $this->createNotFoundException();
         }

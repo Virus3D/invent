@@ -61,7 +61,8 @@ final class MaterialCrudController extends AbstractCrudController
     {
         return $crud
             ->showEntityActionsInlined()
-            ->setPaginatorPageSize(50);
+            ->setPaginatorPageSize(50)
+            ->setDefaultRowAction(Action::DETAIL);
     }// end configureCrud()
 
     /**

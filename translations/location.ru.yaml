@@ -39,6 +39,8 @@ show:
   no_objects_desc: "В этом местоположении пока нет объектов инвентаризации"
   add_first_object: "Добавить первый объект"
   category_stats: "Статистика по категориям"
+  hide_stats: "Скрыть статистику"
+  show_stats: "Показать статистику"
   quick_actions: "Быстрые действия"
   add_new_object: "Добавить новый объект"
   move_objects_from_here: "Переместить объекты отсюда"

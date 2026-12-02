@@ -77,7 +77,8 @@ final class FurnitureCrudController extends AbstractCrudController
             ->overrideTemplate('crud/new', 'furniture/new.html.twig')
             ->showEntityActionsInlined()
             ->setPaginatorPageSize(50)
-            ->setDefaultSort(['category' => 'ASC', 'name' => 'ASC']);
+            ->setDefaultSort(['category' => 'ASC', 'name' => 'ASC'])
+            ->setDefaultRowAction(Action::DETAIL);
     }// end configureCrud()
 
     /**
@@ -337,6 +338,7 @@ final class FurnitureCrudController extends AbstractCrudController
     public function move(AdminContext $context, Request $request): Response
     {
         $furniture = $context->getEntity()->getInstance();
+
         if (!$furniture instanceof Furniture) {
             throw $this->createNotFoundException();
         }

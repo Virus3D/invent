@@ -63,7 +63,8 @@ final class LocationCrudController extends AbstractCrudController
             ->setPageTitle('detail', fn (Location $l) => sprintf('%s (каб. %s)', $l->getName(), $l->getRoomNumber()))
             ->setPageTitle('edit', fn (Location $l) => sprintf('Редактирование: %s', $l->getName()))
             ->showEntityActionsInlined()
-            ->setPaginatorPageSize(50);
+            ->setPaginatorPageSize(50)
+            ->setDefaultRowAction(Action::DETAIL);
     }// end configureCrud()
 
     /**

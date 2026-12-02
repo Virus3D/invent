@@ -156,7 +156,8 @@ final class InventoryItemCrudController extends AbstractCrudController
             ->overrideTemplate('crud/new', 'inventory/new.html.twig')
             ->showEntityActionsInlined()
             ->setPaginatorPageSize(50)
-            ->setDefaultSort(['id' => 'ASC']);
+            ->setDefaultSort(['id' => 'ASC'])
+            ->setDefaultRowAction(Action::DETAIL);
     }// end configureCrud()
 
     /**
@@ -274,6 +275,7 @@ final class InventoryItemCrudController extends AbstractCrudController
     public function move(AdminContext $context, Request $request): Response
     {
         $item = $context->getEntity()->getInstance();
+
         if (!$item instanceof InventoryItem) {
             throw $this->createNotFoundException();
         }
@@ -300,14 +302,16 @@ final class InventoryItemCrudController extends AbstractCrudController
 
             // Для AJAX-запроса возвращаем JSON с URL редиректа.
             if ($request->isXmlHttpRequest()) {
-                return new \Symfony\Component\HttpFoundation\JsonResponse([
-                    'success'     => true,
-                    'redirectUrl' => $redirectUrl,
-                ]);
+                return new \Symfony\Component\HttpFoundation\JsonResponse(
+                    [
+                        'success'     => true,
+                        'redirectUrl' => $redirectUrl,
+                    ]
+                );
             }
 
             return $this->redirect($redirectUrl);
-        }
+        }// end if
 
         return $this->render(
             'inventory/move.html.twig',
@@ -337,14 +341,18 @@ final class InventoryItemCrudController extends AbstractCrudController
          * @var InventoryItem|null $printer
          */
         $printer = $this->inventoryItemRepository->find($printerId);
+
         if (!$printer || $printer->getCategory() !== InventoryCategory::PRINTER) {
             $this->addFlash('danger', $this->translator->trans('cartridge.flash.not_a_printer', domain: 'cartridge'));
+
             return $this->redirectToIndex();
         }
 
         $cartridge = $this->cartridgeRepository->find($cartridgeId);
+
         if (!$cartridge) {
             $this->addFlash('danger', $this->translator->trans('cartridge.flash.entity_not_found', domain: 'cartridge'));
+
             return $this->redirectToPrinterDetail($printer);
         }
 
@@ -382,8 +390,10 @@ final class InventoryItemCrudController extends AbstractCrudController
          * @var InventoryItem|null $printer
          */
         $printer = $context->getEntity()->getInstance();
+
         if (!$printer instanceof InventoryItem || $printer->getCategory() !== InventoryCategory::PRINTER) {
             $this->addFlash('danger', $this->translator->trans('cartridge.flash.not_a_printer', domain: 'cartridge'));
+
             return $this->redirectToIndex();
         }
 
@@ -397,8 +407,10 @@ final class InventoryItemCrudController extends AbstractCrudController
              * @var CartridgeInstallation|null $installation
              */
             $installation = $this->entityManager->getRepository(CartridgeInstallation::class)->find($installationId);
+
             if (!$installation) {
                 $this->addFlash('danger', 'Установка не найдена');
+
                 return $this->redirectToPrinterDetail($printer);
             }
 

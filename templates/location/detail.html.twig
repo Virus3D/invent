@@ -21,6 +21,11 @@
                         <h5 class="mb-0">
                             <i class="bi bi-box-seam"></i> {{ 'show.objects_in_location'|trans(domain: 'location') }}
                         </h5>
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                onclick="toggleStats()" title="{{ 'show.show_stats'|trans }}"
+                                id="show-stats-btn" style="display: none;">
+                            <i class="bi bi-graph-up"></i> {{ 'show.category_stats'|trans }}
+                        </button>
                     </div>
                 </div>
                 <div class="p-1">
@@ -51,15 +56,21 @@
         </div>
 
         <!-- Боковая панель -->
-        <div class="col-md-4">
+        <div class="col-md-4" id="sidebar-panel">
             <!-- Статистика -->
-            <div class="card shadow mb-4">
+            <div class="card shadow mb-4" id="stats-card">
                 <div class="card-header bg-info text-white">
-                    <h5 class="mb-0">
-                        <i class="bi bi-graph-up"></i> {{ 'show.category_stats'|trans }}
-                    </h5>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-graph-up"></i> {{ 'show.category_stats'|trans }}
+                        </h5>
+                        <button type="button" class="btn btn-sm btn-link text-white p-0"
+                                onclick="toggleStats()" title="{{ 'show.hide_stats'|trans }}">
+                            <i class="bi bi-chevron-down" id="stats-toggle-icon"></i>
+                        </button>
+                    </div>
                 </div>
-                <div class="card-body">
+                <div class="card-body" id="stats-body">
                     {% set stats = {} %}
                     {% for item in location.inventoryItems %}
                         {% set category = item.category.value %}
@@ -162,6 +173,9 @@
 </div>
 
 <style>
+.stats-hidden #sidebar-panel { display: none; }
+.stats-hidden .row > :first-child { flex: 0 0 100%; max-width: 100%; }
+
 @media print {
     .card.shadow.mb-4, .card-header.bg-info, .card-header.bg-light:not(:first-child),
     .filter-form, .filter-btn, .reset-btn, .card-footer,
@@ -173,4 +187,51 @@
     body { background: #fff; }
 }
 </style>
+
+<script>
+function toggleStats() {
+    var statsBody = document.getElementById('stats-body');
+    var statsCard = document.getElementById('stats-card');
+    var icon = document.getElementById('stats-toggle-icon');
+    var container = document.querySelector('.container-fluid');
+    var showBtn = document.getElementById('show-stats-btn');
+
+    var isHidden = statsBody.style.display === 'none';
+
+    if (isHidden) {
+        statsBody.style.display = '';
+        statsCard.style.display = '';
+        icon.classList.remove('bi-chevron-up');
+        icon.classList.add('bi-chevron-down');
+        container.classList.remove('stats-hidden');
+        showBtn.style.display = 'none';
+        localStorage.setItem('location-stats-hidden', 'false');
+    } else {
+        statsBody.style.display = 'none';
+        statsCard.style.display = 'none';
+        icon.classList.remove('bi-chevron-down');
+        icon.classList.add('bi-chevron-up');
+        container.classList.add('stats-hidden');
+        showBtn.style.display = '';
+        localStorage.setItem('location-stats-hidden', 'true');
+    }
+}
+
+(function() {
+    var hidden = localStorage.getItem('location-stats-hidden') === 'true';
+    var statsBody = document.getElementById('stats-body');
+    var statsCard = document.getElementById('stats-card');
+    var icon = document.getElementById('stats-toggle-icon');
+    var container = document.querySelector('.container-fluid');
+    var showBtn = document.getElementById('show-stats-btn');
+    if (statsBody && hidden) {
+        statsBody.style.display = 'none';
+        statsCard.style.display = 'none';
+        icon.classList.remove('bi-chevron-down');
+        icon.classList.add('bi-chevron-up');
+        container.classList.add('stats-hidden');
+        showBtn.style.display = '';
+    }
+})();
+</script>
 {% endblock %}
