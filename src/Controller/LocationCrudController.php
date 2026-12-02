@@ -76,7 +76,7 @@ final class LocationCrudController extends AbstractCrudController
         yield TextField::new('roomNumber')->setSortable(false)->setColumns(4);
         yield TextField::new('description')->hideOnIndex()->setColumns(12);
 
-        // Вычисляемое поле (только на index).
+        // Вычисляемые поля (только на index).
         if (Crud::PAGE_INDEX === $pageName) {
             yield IntegerField::new('inventoryItemsCount')
                 ->setTemplatePath('fields/count.html.twig')
@@ -152,16 +152,33 @@ final class LocationCrudController extends AbstractCrudController
                 // Получаем коллекцию полей, обработанных EasyAdmin.
                 $fields = $entity->getFields();
 
-                // Ищем поле с property 'inventoryItemsCount' или 'furnituresCount' и устанавливаем значение.
                 foreach ($fields as $field) {
-                    if ('inventoryItemsCount' === $field->getProperty()) {
-                        $field->setValue($location->getInventoryItems()->count());
+                    $prop = $field->getProperty();
+
+                    if ('inventoryItemsCount' === $prop) {
+                        $count = 0;
+
+                        foreach ($location->getInventoryItems() as $item) {
+                            if ($item->isChecked()) {
+                                ++$count;
+                            }
+                        }
+
+                        $field->setValue($location->getInventoryItems()->count() . " ($count)");
                     }
 
-                    if ('furnituresCount' === $field->getProperty()) {
-                        $field->setValue($location->getFurnitures()->count());
+                    if ('furnituresCount' === $prop) {
+                        $count = 0;
+
+                        foreach ($location->getFurnitures() as $furniture) {
+                            if ($furniture->isChecked()) {
+                                ++$count;
+                            }
+                        }
+
+                        $field->setValue($location->getFurnitures()->count() . " ($count)");
                     }
-                }
+                }// end foreach
             }// end foreach
         }// end if
 
