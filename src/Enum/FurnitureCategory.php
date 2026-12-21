@@ -133,7 +133,6 @@ enum FurnitureCategory: string implements TranslatableInterface
      *
      * @return array{
      *     value: int|string,
-     *     label: string,
      *     icon: string,
      *     color: string,
      *     has_specifications: bool

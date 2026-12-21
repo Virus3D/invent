@@ -9,12 +9,8 @@ use App\Entity\MovementLog;
 use App\Enum\BalanceType;
 use App\Enum\FurnitureCategory;
 use App\Enum\ItemStatus;
-use App\Form\FurnitureBatchCreateType;
 use App\Form\FurnitureImportType;
 use App\Form\FurnitureMovementLogType;
-use App\Form\FurnitureType;
-use App\Repository\FurnitureRepository;
-use App\Repository\MovementLogRepository;
 use App\Service\FurnitureImportService;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -22,22 +18,22 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters as EasyAdminFilters;
-use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\DateField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\NumberField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
-use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFieldFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
-use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,8 +47,6 @@ final class FurnitureCrudController extends AbstractCrudController
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly AdminUrlGenerator $adminUrlGenerator,
-        private readonly FurnitureRepository $furnitureRepository,
-        private readonly MovementLogRepository $movementLogRepository,
         private readonly TranslatorInterface $translator,
         private readonly FurnitureImportService $importService,
     ) {
@@ -72,71 +66,86 @@ final class FurnitureCrudController extends AbstractCrudController
     public function configureCrud(Crud $crud): Crud
     {
         return $crud
-            ->overrideTemplate('crud/detail', 'furniture/detail.html.twig')
-            ->overrideTemplate('crud/edit', 'furniture/edit.html.twig')
-            ->overrideTemplate('crud/new', 'furniture/new.html.twig')
             ->showEntityActionsInlined()
             ->setPaginatorPageSize(50)
             ->setDefaultSort(['category' => 'ASC', 'name' => 'ASC'])
-            ->setDefaultRowAction(Action::DETAIL);
+            ->setDefaultRowAction(Action::DETAIL)
+            ->setFormThemes(
+                [
+                    'admin/form_theme.html.twig',
+                    '@EasyAdmin/crud/form_theme.html.twig',
+                ]
+            );
     }// end configureCrud()
-
-    /**
-     * @inheritDoc
-     *
-     * Расширенный detail: добавляет историю перемещений для отображения в шаблоне.
-     */
-    public function detail(AdminContext $context): KeyValueStore|Response
-    {
-        /**
-         * Furniture.
-         *
-         * @var Furniture $furniture
-         */
-        $furniture = $context->getEntity()->getInstance();
-
-        $movementLogs = $this->movementLogRepository->findByFurniture($furniture->getId());
-
-        $response = parent::detail($context);
-
-        if ($response instanceof KeyValueStore) {
-            $response->set('movementLogs', $movementLogs);
-        }
-
-        return $response;
-    }// end detail()
 
     /**
      * @inheritDoc
      */
     public function configureFields(string $pageName): iterable
     {
-        yield TextField::new('inventoryNumber')
-            ->setTemplatePath('fields/inventory_number.html.twig');
+        yield FormField::addColumn('col-md-8')
+            ->onlyOnDetail();
+
+        yield FormField::addFieldset('form.section.basic')
+            ->setIcon('bi bi-info-circle');
 
         yield TextField::new('name')
-            ->setTemplatePath('fields/furniture_name.html.twig');
+            ->setTemplatePath('fields/furniture_name.html.twig')
+            ->setColumns(6);
 
         yield ChoiceField::new('category')
             ->setChoices(FurnitureCategory::cases())
-            ->setTemplatePath('fields/furniture_category.html.twig');
-
-        yield TextField::new('description')
-            ->setRequired(false);
+            ->setTemplatePath('fields/category.html.twig')
+            ->setColumns(6);
 
         yield ChoiceField::new('balanceType')
             ->setChoices(BalanceType::cases())
-            ->hideOnIndex();
+            ->hideOnIndex()
+            ->setColumns(4);
+
+        yield TextField::new('inventoryNumber')
+            ->setTemplatePath('fields/inventory_number.html.twig')
+            ->setColumns(4);
 
         yield ChoiceField::new('status')
             ->setTemplatePath('fields/status.html.twig')
-            ->setChoices(ItemStatus::cases());
+            ->setChoices(ItemStatus::cases())
+            ->setColumns(4);
 
-        yield AssociationField::new('location');
+        yield TextField::new('description')
+            ->setRequired(false)
+            ->hideOnIndex()
+            ->setColumns(12);
+
+        yield IntegerField::new('quantity')
+            ->setHelp('form.quantity_help')
+            ->setFormTypeOption('attr', ['min' => 1])
+            ->setFormTypeOption('empty_data', '1')
+            ->onlyWhenCreating();
+
+        yield FormField::addFieldset('form.section.financial')
+            ->setIcon('bi bi-cash-coin');
+
+        yield NumberField::new('purchasePrice')
+            ->setNumDecimals(2)
+            ->setRequired(false)
+            ->hideOnIndex()
+            ->setColumns(6);
+
+        yield DateField::new('purchaseDate')
+            ->hideOnIndex()
+            ->setColumns(6);
+
+        yield FormField::addFieldset('form.section.location')
+            ->setIcon('bi bi-geo-alt');
+
+        yield AssociationField::new('location')
+            ->setColumns(6);
 
         yield TextField::new('responsiblePerson')
-            ->setHelp('furniture.form.responsible_person_help')
-            ->hideOnIndex();
+            ->setHelp('form.responsible_person_help')
+            ->hideOnIndex()
+            ->setColumns(6);
 
         yield DateTimeField::new('createdAt')
             ->setTemplatePath('fields/time.html.twig')
@@ -148,13 +157,19 @@ final class FurnitureCrudController extends AbstractCrudController
 
         yield BooleanField::new('checked');
 
-        yield NumberField::new('purchasePrice')
-            ->setNumDecimals(2)
-            ->setRequired(false)
-            ->hideOnIndex();
-            // ->renderAsCurrency('RUB');
-        yield DateTimeField::new('purchaseDate')
-            ->hideOnIndex();
+        yield FormField::addColumn('col-md-4')
+            ->onlyOnDetail();
+        yield FormField::addFieldset('move.history.title')
+            ->setIcon('bi bi-clock-history')
+            ->onlyOnDetail();
+        yield CollectionField::new('movementLogs', false)
+            ->setTemplatePath('furniture/_move_history.html.twig')
+            ->onlyOnDetail();
+
+        // --- Tips (виртуальный блок) ---
+        yield FormField::addFieldset()
+            ->setPropertySuffix('tips')
+            ->onlyOnForms();
     }// end configureFields()
 
     /**
@@ -174,7 +189,8 @@ final class FurnitureCrudController extends AbstractCrudController
                     ->setChoices(ItemStatus::getChoices($this->translator))
                     ->canSelectMultiple(true)
             )
-            ->add(EntityFilter::new('location'));
+            ->add(EntityFilter::new('location'))
+            ->add(BooleanFilter::new('checked'));
     }// end configureFilters()
 
     /**
@@ -185,11 +201,6 @@ final class FurnitureCrudController extends AbstractCrudController
         $resetCheck = Action::new('checkResetAll', 'actions.check.reset_all')
             ->setIcon('bi bi-arrow-counterclockwise')
             ->linkToCrudAction('checkResetAll')
-            ->createAsGlobalAction();
-
-        $batchCreate = Action::new('batchCreate', 'actions.batch_create')
-            ->setIcon('bi bi-plus-circle')
-            ->linkToCrudAction('batchCreate')
             ->createAsGlobalAction();
 
         $importAction = Action::new('import', 'actions.import')
@@ -209,12 +220,33 @@ final class FurnitureCrudController extends AbstractCrudController
         return $actions
             ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->add(Crud::PAGE_INDEX, $resetCheck)
-            ->add(Crud::PAGE_INDEX, $batchCreate)
             ->add(Crud::PAGE_INDEX, $importAction)
             ->add(Crud::PAGE_INDEX, $downloadTemplate)
             ->add(Crud::PAGE_INDEX, $moveAction)
             ->add(Crud::PAGE_DETAIL, $moveAction);
     }// end configureActions()
+
+    /**
+     * @inheritDoc
+     */
+    public function persistEntity(EntityManagerInterface $entityManager, $entityInstance): void
+    {
+        if (!$entityInstance instanceof Furniture) {
+            parent::persistEntity($entityManager, $entityInstance);
+
+            return;
+        }
+
+        $quantity = max(1, (int) $entityInstance->getQuantity());
+        $entityInstance->setQuantity(1);
+
+        for ($i = 1; $i < $quantity; $i++) {
+            $clone = clone $entityInstance;
+            $entityManager->persist($clone);
+        }
+
+        parent::persistEntity($entityManager, $entityInstance);
+    }// end persistEntity()
 
     /**
      * Сбрасывает флаг "checked" у всей мебели.
@@ -232,54 +264,6 @@ final class FurnitureCrudController extends AbstractCrudController
     }// end checkResetAll()
 
     /**
-     * Массовое создание одинаковых единиц мебели.
-     */
-    #[AdminRoute]
-    public function batchCreate(AdminContext $context, Request $request): Response
-    {
-        $furniture = new Furniture();
-        $form = $this->createForm(FurnitureBatchCreateType::class, $furniture);
-        $form->handleRequest($request);
-
-        if ($form->isSubmitted() && $form->isValid()) {
-            $data = $form->getData();
-            $quantity = (int) $form->get('quantity')->getData();
-
-            $createdCount = 0;
-
-            for ($i = 1; $i <= $quantity; $i++) {
-                $item = clone $data;
-
-                $this->entityManager->persist($item);
-                $createdCount++;
-            }
-
-            $this->entityManager->flush();
-
-            $this->addFlash(
-                'success',
-                $this->translator->trans(
-                    'furniture.flash.batch_created',
-                    ['%count%' => $createdCount],
-                    'furniture'
-                )
-            );
-
-            return $this->redirect(
-                $this->adminUrlGenerator->setController(self::class)->setAction('index')->generateUrl()
-            );
-        }// end if
-
-        return $this->render(
-            'furniture/batch_create.html.twig',
-            [
-                'form' => $form->createView(),
-                'item' => new Furniture(),
-            ]
-        );
-    }// end batchCreate()
-
-    /**
      * Импорт мебели из XLS/XLSX файла.
      */
     #[AdminRoute]
@@ -288,9 +272,7 @@ final class FurnitureCrudController extends AbstractCrudController
         $form = $this->createForm(FurnitureImportType::class);
         $form->handleRequest($request);
 
-        $createdCount = 0;
-        $skippedCount = 0;
-        $errors       = [];
+        $result = null;
 
         if ($form->isSubmitted() && $form->isValid()) {
             /**
@@ -303,21 +285,14 @@ final class FurnitureCrudController extends AbstractCrudController
 
             if ($file) {
                 $result = $this->importService->importFromExcel($file, $location);
-
-                $createdCount = $result->created;
-                $skippedCount = $result->skipped;
-                $errors       = $result->errors;
             }
         }
 
         return $this->render(
             'furniture/import.html.twig',
             [
-                'form'         => $form->createView(),
-                'item'         => new Furniture(),
-                'createdCount' => $createdCount,
-                'skippedCount' => $skippedCount,
-                'errors'       => $errors,
+                'form'   => $form->createView(),
+                'result' => $result,
             ]
         );
     }// end import()
@@ -346,6 +321,7 @@ final class FurnitureCrudController extends AbstractCrudController
         $log = new MovementLog();
         $log->setFurniture($furniture);
         $log->setFromLocation($furniture->getLocation());
+        $log->setMovedBy($this->getUser()?->getUserIdentifier() ?? 'system');
 
         $form = $this->createForm(FurnitureMovementLogType::class, $log);
         $form->handleRequest($context->getRequest());

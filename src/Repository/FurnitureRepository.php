@@ -101,8 +101,9 @@ final class FurnitureRepository extends ServiceEntityRepository
             ->getResult();
 
         $stats = [];
+
         foreach ($result as $item) {
-            $stats[$item['category']] = ['count' => (int) $item['count']];
+            $stats[$item['category']->value] = ['count' => (int) $item['count']];
         }
 
         return $stats;
@@ -122,19 +123,24 @@ final class FurnitureRepository extends ServiceEntityRepository
     }// end getTotalValue()
 
     /**
-     * Возвращает мебель без местоположения.
+     * Возвращает мебель для/без местоположения.
      *
      * @return Furniture[]
      */
     public function findByLocation(?Location $location): array
     {
-        return $this->createQueryBuilder('f')
+        $qb = $this->createQueryBuilder('f')
             ->leftJoin('f.location', 'l')
-            ->where('l.id IS NULL')
-            ->orWhere('l = :null')
-            ->setParameter('null', null, 'integer')
-            ->getQuery()
-            ->getResult();
+            ->addSelect('l')
+            ->orderBy('f.name', 'ASC');
+
+        if ($location !== null) {
+            $qb->andWhere('l = :location')->setParameter('location', $location);
+        } else {
+            $qb->andWhere('l.id IS NULL');
+        }
+
+        return $qb->getQuery()->getResult();
     }// end findByLocation()
 
     /**
@@ -152,14 +158,17 @@ final class FurnitureRepository extends ServiceEntityRepository
     ): array {
         $allowedSort = [
             'inventoryNumber',
+            'name',
             'status',
             'checked',
             'createdAt',
             'category',
         ];
+
         if (!\in_array($sortField, $allowedSort, true)) {
             $sortField = 'createdAt';
         }
+
         $direction = $sortDirection === 'asc' ? 'asc' : 'desc';
 
         $qb = $this->createQueryBuilder('i')
@@ -168,16 +177,47 @@ final class FurnitureRepository extends ServiceEntityRepository
             ->orderBy('i.' . $sortField, $direction);
 
         if ($search !== null && $search !== '') {
-            $qb->andWhere('i.inventoryNumber LIKE :q OR i.serialNumber LIKE :q OR i.name LIKE :q')
+            $qb->andWhere('i.inventoryNumber LIKE :q OR i.name LIKE :q')
                 ->setParameter('q', '%' . $search . '%');
         }
+
         if ($category !== null) {
             $qb->andWhere('i.category = :category')->setParameter('category', $category);
         }
+
         if ($status !== null) {
             $qb->andWhere('i.status = :status')->setParameter('status', $status);
         }
 
         return $qb->getQuery()->getResult();
     }// end findFiltered()
+
+    /**
+     * @param int[] $locationIds
+     *
+     * @return array<int, array{total: int, checked: int}>
+     */
+    public function getCountsByLocationIds(array $locationIds): array
+    {
+        $rows = $this->createQueryBuilder('f')
+            ->select('IDENTITY(f.location) AS locationId')
+            ->addSelect('COUNT(f.id) AS total')
+            ->addSelect('SUM(CASE WHEN f.checked = true THEN 1 ELSE 0 END) AS checked')
+            ->where('f.location IN (:ids)')
+            ->setParameter('ids', $locationIds)
+            ->groupBy('f.location')
+            ->getQuery()
+            ->getArrayResult();
+
+        $result = [];
+
+        foreach ($rows as $row) {
+            $result[(int) $row['locationId']] = [
+                'total'   => (int) $row['total'],
+                'checked' => (int) $row['checked'],
+            ];
+        }
+
+        return $result;
+    }// end getCountsByLocationIds()
 }// end class

@@ -13,6 +13,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 final class FurnitureImportService
@@ -53,15 +54,17 @@ final class FurnitureImportService
         // Skip header row.
         $dataRows = array_slice($rows, 1);
 
+        $sinceLastFlush = 0;
+
         foreach ($dataRows as $row) {
             // Skip empty rows.
             if (empty($row['A']) && empty($row['B']) && empty($row['C'])) {
                 continue;
             }
 
-            $nameRaw     = trim((string) ($row['A'] ?? ''));
+            $nameRaw      = trim((string) ($row['A'] ?? ''));
             $inventoryRaw = trim((string) ($row['B'] ?? ''));
-            $locationRaw = trim((string) ($row['C'] ?? ''));
+            $locationRaw  = trim((string) ($row['C'] ?? ''));
 
             if (empty($nameRaw)) {
                 $skipped++;
@@ -74,6 +77,7 @@ final class FurnitureImportService
                     $quantity,
                     $cleanName,
                 ] = $this->parseQuantity($nameRaw);
+
                 if ($quantity < 1) {
                     $quantity = 1;
                 }
@@ -100,12 +104,15 @@ final class FurnitureImportService
 
                     $this->entityManager->persist($furniture);
                     $created++;
+                    $sinceLastFlush++;
                 }
 
                 // Batch flush to prevent memory exhaustion and timeout.
-                if ($created % $batchSize === 0) {
+                if ($sinceLastFlush >= $batchSize) {
                     $this->entityManager->flush();
                     $this->entityManager->clear();
+                    $sinceLastFlush = 0;
+                    $locationCache   = [];
                 }
             } catch (Throwable $e) {
                 $errors[] = sprintf(
@@ -146,6 +153,7 @@ final class FurnitureImportService
         // Pattern 1: Quantity at the START of the string.
         // Matches: "14шт Стол", "10шт Стул", "5 штук Шкаф", "20 шт. Кресло".
         $startPattern = '/^(\d+)\s*' . $suffix . '\s*/u';
+
         if (preg_match($startPattern, $name, $matches)) {
             $quantity = (int) $matches[1];
             $cleanName = trim(preg_replace($startPattern, '', $name));
@@ -171,6 +179,7 @@ final class FurnitureImportService
         // (e.g. "AV-010999") would be falsely recognised as quantities.
         $mandatorySuffix = '(?:штук\.?|штуки|штуч\.?|шт\.?|штук)';
         $endPattern = '/[\s\-–—]+(\d+)\s*' . $mandatorySuffix . '\s*$/u';
+
         if (preg_match($endPattern, $name, $matches)) {
             $quantity = (int) $matches[1];
             $cleanName = trim(preg_replace($endPattern, '', $name));
@@ -189,12 +198,14 @@ final class FurnitureImportService
         // separator is a space (not a dash).  This prevents
         // "AV-010999" from matching while still accepting "Стол 3".
         $endPatternNoSuffix = '/[\s\-–—]+(\d+)\s*(?:\.\s*$|\s*$)/u';
+
         if (preg_match($endPatternNoSuffix, $name, $matches, PREG_OFFSET_CAPTURE)) {
             // $matches[0][0] — the full matched string (e.g. " 3" or "-010999").
             // If it starts with a dash/en-dash/em-dash, it is likely an
             // inventory code (e.g. "AV-010999"), not a quantity.
             $fullMatch = $matches[0][0];
             $firstChar = $fullMatch[0];
+
             if ($firstChar !== '-' && $firstChar !== '–' && $firstChar !== '—') {
                 $quantity = (int) $matches[1][0];
                 $cleanName = trim(preg_replace($endPatternNoSuffix, '', $name));
@@ -208,7 +219,7 @@ final class FurnitureImportService
                     ];
                 }
             }
-        }
+        }// end if
 
         return [
             1,
@@ -228,6 +239,7 @@ final class FurnitureImportService
 
         // Dishware keywords indexed by hash for O(1) lookup.
         static $dishwareHash = null;
+
         if ($dishwareHash === null) {
             $dishwareHash = array_flip(
                 [
@@ -292,6 +304,7 @@ final class FurnitureImportService
 
         // Tech keywords.
         static $techHash = null;
+
         if ($techHash === null) {
             $techHash = array_flip(
                 [
@@ -361,6 +374,7 @@ final class FurnitureImportService
 
         // Desk keywords.
         static $deskHash = null;
+
         if ($deskHash === null) {
             $deskHash = array_flip(
                 [
@@ -388,6 +402,7 @@ final class FurnitureImportService
 
         // Cabinet keywords.
         static $cabinetHash = null;
+
         if ($cabinetHash === null) {
             $cabinetHash = array_flip(
                 [
@@ -425,6 +440,7 @@ final class FurnitureImportService
 
         // Bed keywords.
         static $bedHash = null;
+
         if ($bedHash === null) {
             $bedHash = array_flip(
                 [
@@ -457,6 +473,7 @@ final class FurnitureImportService
 
         // Chair keywords.
         static $chairHash = null;
+
         if ($chairHash === null) {
             $chairHash = array_flip(
                 [
@@ -483,6 +500,7 @@ final class FurnitureImportService
 
         // Armchair keywords.
         static $armchairHash = null;
+
         if ($armchairHash === null) {
             $armchairHash = array_flip(
                 [
@@ -508,6 +526,7 @@ final class FurnitureImportService
 
         // Nightstand keywords.
         static $nightstandHash = null;
+
         if ($nightstandHash === null) {
             $nightstandHash = array_flip(
                 [
@@ -569,9 +588,9 @@ final class FurnitureImportService
     /**
      * Resolve location from name string, creating if necessary.
      *
-     * @param string            $locationRaw     The raw location string from the file.
-     * @param Location|null     $defaultLocation Default location if none found.
-     * @param array<string,int> $cache           Cache of location names to IDs.
+     * @param string                 $locationRaw     The raw location string from the file.
+     * @param Location|null          $defaultLocation Default location if none found.
+     * @param array<string,Location> $cache           Cache of location names to IDs.
      */
     private function resolveLocation(string $locationRaw, ?Location $defaultLocation, array &$cache): ?Location
     {
@@ -581,20 +600,18 @@ final class FurnitureImportService
 
         // Check cache first.
         if (isset($cache[$locationRaw])) {
-            return $this->entityManager->find(Location::class, $cache[$locationRaw]);
+            return $cache[$locationRaw];
         }
 
-        // Try to find existing location by name.
         $location = $this->entityManager->getRepository(Location::class)
             ->findOneBy(['name' => $locationRaw]);
 
         if ($location) {
-            $cache[$locationRaw] = $location->getId();
+            $cache[$locationRaw] = $location;
 
             return $location;
         }
 
-        // Try to parse "Name (room)" or "Name, room" format.
         if (preg_match('/^(.+?)\s*[,(]\s*(.+?)\s*\)?$/u', $locationRaw, $matches)) {
             $name    = trim($matches[1]);
             $roomNum = trim($matches[2]);
@@ -603,29 +620,29 @@ final class FurnitureImportService
                 ->findOneBy(['name' => $name, 'roomNumber' => $roomNum]);
 
             if ($location) {
-                $cache[$locationRaw] = $location->getId();
+                $cache[$locationRaw] = $location;
 
                 return $location;
             }
 
-            // Create new location.
             $location = new Location();
             $location->setName($name);
             $location->setRoomNumber($roomNum);
             $this->entityManager->persist($location);
 
-            // Cache will be refreshed after clear.
+            $cache[$locationRaw] = $location;
+
+// ✅
             return $location;
         }// end if
 
-        // Return default if no location found.
         return $defaultLocation;
     }// end resolveLocation()
 
     /**
      * Generate a sample XLSX template for download.
      */
-    public function generateTemplate(): \Symfony\Component\HttpFoundation\Response
+    public function generateTemplate(): Response
     {
         $spreadsheet = new Spreadsheet();
         $worksheet   = $spreadsheet->getActiveSheet();
@@ -659,12 +676,17 @@ final class FurnitureImportService
 
         $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
 
-        $response = new \Symfony\Component\HttpFoundation\Response();
-        $response->setContent($writer->save('php://output'));
-        $response->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        $response->headers->set('Content-Disposition', 'attachment; filename="furniture_import_template.xlsx"');
-        $response->headers->set('Cache-Control', 'max-age=0');
-
-        return $response;
+        return new \Symfony\Component\HttpFoundation\StreamedResponse(
+            static function () use ($writer, $spreadsheet): void {
+                $writer->save('php://output');
+                $spreadsheet->disconnectWorksheets();
+            },
+            200,
+            [
+                'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="furniture_import_template.xlsx"',
+                'Cache-Control'       => 'max-age=0',
+            ]
+        );
     }// end generateTemplate()
 }// end class

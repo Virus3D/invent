@@ -13,7 +13,6 @@ use Doctrine\Common\Collections\Collection;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\ORM\Mapping as ORM;
-use LogicException;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
@@ -73,6 +72,8 @@ class Furniture
     #[ORM\OneToMany(mappedBy: 'furniture', targetEntity: MovementLog::class)]
     private Collection $movementLogs;
 
+    private int $quantity = 1;
+
     public function __construct()
     {
         $this->createdAt   = new DateTimeImmutable();
@@ -121,24 +122,6 @@ class Furniture
 
         return $this;
     }// end setDescription()
-
-    /**
-     * Validates the inventory number before persisting or updating the entity.
-     */
-    #[ORM\PrePersist]
-    #[ORM\PreUpdate]
-    public function validateInventoryNumber(): void
-    {
-        // Если объект на балансе и инвентарный номер не указан.
-        if ($this->balanceType->isOnBalance() && empty($this->inventoryNumber)) {
-            throw new LogicException('Инвентарный номер обязателен для объектов на балансе');
-        }
-
-        // Если объект за балансом, инвентарный номер должен быть пустым.
-        if ($this->balanceType->isOffBalance() && ! empty($this->inventoryNumber)) {
-            $this->inventoryNumber = null;
-        }
-    }// end validateInventoryNumber()
 
     /**
      * Validate that the inventory number is present for items on balance.
@@ -351,4 +334,14 @@ class Furniture
             $this->getLocation() ? " — {$this->getLocation()}" : '',
         );
     }// end __toString()
+
+    public function getQuantity(): int
+    {
+        return $this->quantity;
+    }// end getQuantity()
+
+    public function setQuantity(int $quantity): void
+    {
+        $this->quantity = $quantity;
+    }// end setQuantity()
 }// end class
