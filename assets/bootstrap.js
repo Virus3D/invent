@@ -8,12 +8,18 @@ export const app = startStimulusApp(require.context(
     /\.[jt]sx?$/
 ));
 
-// Register any custom, 3rd party controllers here
-// app.register('some_controller_name', SomeImportedController);
-document.addEventListener('DOMContentLoaded', function () {
-    // Инициализация подсказок
-    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new Tooltip(tooltipTriggerEl);
+function initTooltips(root = document) {
+    root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+        if (!el._tooltip) {
+            el._tooltip = new Tooltip(el);
+        }
     });
-});
+}
+
+document.addEventListener('DOMContentLoaded', () => initTooltips());
+
+// LiveComponent: компонент перерендерился
+document.addEventListener('live:connect', () => initTooltips());
+
+// Или для Symfony UX LiveComponent:
+document.addEventListener('ux:live-component:connected', () => initTooltips());

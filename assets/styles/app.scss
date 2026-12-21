@@ -1,3 +1,17 @@
 @use '~bootstrap-icons/font/bootstrap-icons';
 
 td.actions .btn-label{ display: none }
+
+.field-form_fieldset{
+    margin-block-end: 1rem;
+}
+
+.bi{
+    font-size: 2em;
+    line-height: 1rem;
+}
+
+.form-widget input.form-control{
+    padding: .375rem .75rem;
+    block-size: 34px;
+}
