@@ -9,6 +9,8 @@ use App\Repository\MovementLogRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: MovementLogRepository::class)]
+#[ORM\Index(columns: ['inventory_item_id', 'moved_at'], name: 'idx_ml_item_date')]
+#[ORM\Index(columns: ['furniture_id', 'moved_at'], name: 'idx_ml_furn_date')]
 class MovementLog
 {
     #[ORM\Id]
@@ -68,6 +70,7 @@ class MovementLog
     public function setInventoryItem(?InventoryItem $inventoryItem): static
     {
         $this->inventoryItem = $inventoryItem;
+
         return $this;
     }// end setInventoryItem()
 
@@ -85,6 +88,7 @@ class MovementLog
     public function setFurniture(?Furniture $furniture): static
     {
         $this->furniture = $furniture;
+
         return $this;
     }// end setFurniture()
 
@@ -102,6 +106,7 @@ class MovementLog
     public function setFromLocation(?Location $fromLocation): static
     {
         $this->fromLocation = $fromLocation;
+
         return $this;
     }// end setFromLocation()
 
@@ -119,6 +124,7 @@ class MovementLog
     public function setToLocation(?Location $toLocation): static
     {
         $this->toLocation = $toLocation;
+
         return $this;
     }// end setToLocation()
 
@@ -136,6 +142,7 @@ class MovementLog
     public function setMovedAt(\DateTimeImmutable $movedAt): static
     {
         $this->movedAt = $movedAt;
+
         return $this;
     }// end setMovedAt()
 
@@ -153,6 +160,7 @@ class MovementLog
     public function setReason(?string $reason): static
     {
         $this->reason = $reason;
+
         return $this;
     }// end setReason()
 
@@ -170,6 +178,7 @@ class MovementLog
     public function setMovedBy(string $movedBy): static
     {
         $this->movedBy = $movedBy;
+
         return $this;
     }// end setMovedBy()
 }// end class

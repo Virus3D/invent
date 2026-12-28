@@ -10,22 +10,27 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
+use function sprintf;
+
+#[ORM\Index(columns: ['inventory_number'], name: 'idx_item_inv_num')]
+#[ORM\Index(columns: ['category', 'balance_type'], name: 'idx_item_cat_bal')]
+#[ORM\Index(columns: ['status'], name: 'idx_item_status')]
 #[ORM\Entity(repositoryClass: LocationRepository::class)]
 class Location
 {
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[ORM\GeneratedValue]
+    #[ORM\Id]
     private ?int $id = null;
 
-    #[ORM\Column(length: 100)]
-    #[Assert\NotBlank]
     #[Assert\Length(max: 100)]
+    #[Assert\NotBlank]
+    #[ORM\Column(length: 100)]
     private ?string $name = null;
 
-    #[ORM\Column(length: 10)]
-    #[Assert\NotBlank]
     #[Assert\Length(max: 10)]
+    #[Assert\NotBlank]
+    #[ORM\Column(length: 10)]
     private ?string $roomNumber = null;
 
     #[ORM\Column(length: 255, nullable: true)]
@@ -51,11 +56,12 @@ class Location
 
     public function __construct()
     {
-        $this->inventoryItems   = new ArrayCollection();
-        $this->movementLogs     = new ArrayCollection();
-        $this->materials        = new ArrayCollection();
-        $this->softwareLicenses = new ArrayCollection();
-        $this->furnitures       = new ArrayCollection();
+        $this->inventoryItems       = new ArrayCollection();
+        $this->movementLogs         = new ArrayCollection();
+        $this->materials            = new ArrayCollection();
+        $this->softwareLicenses     = new ArrayCollection();
+        $this->materialConsumptions = new ArrayCollection();
+        $this->furnitures           = new ArrayCollection();
     }// end __construct()
 
     /**
@@ -179,6 +185,33 @@ class Location
     {
         return $this->furnitures;
     }// end getFurnitures()
+
+    /**
+     * Открепить все связанные сущности перед удалением.
+     */
+    #[ORM\PreRemove]
+    public function detachRelations(): void
+    {
+        foreach ($this->inventoryItems as $item) {
+            $item->setLocation(null);
+        }
+
+        foreach ($this->furnitures as $item) {
+            $item->setLocation(null);
+        }
+
+        foreach ($this->materials as $item) {
+            $item->setLocation(null);
+        }
+
+        foreach ($this->softwareLicenses as $item) {
+            $item->setLocation(null);
+        }
+
+        foreach ($this->materialConsumptions as $item) {
+            $item->setLocation(null);
+        }
+    }// end detachRelations()
 
     /**
      * Returns the string representation of the location.

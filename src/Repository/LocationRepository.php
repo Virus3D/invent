@@ -70,7 +70,7 @@ final class LocationRepository extends ServiceEntityRepository
      * @param array<mixed>      $criteria
      * @param array<mixed>|null $orderBy
      */
-    public function findOneBy(array $criteria, ?array $orderBy = null): ?object
+    public function findOneBy(array $criteria, ?array $orderBy = null): ?Location
     {
         if (null === $orderBy) {
             $orderBy = [

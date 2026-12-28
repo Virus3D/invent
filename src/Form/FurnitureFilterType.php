@@ -25,9 +25,9 @@ final class FurnitureFilterType extends AbstractType
                 TextType::class,
                 [
                     'required' => false,
-                    'label'    => 'form.name',
+                    'label'    => 'entities.App\Entity\Furniture.properties.name',
                     'attr'     => [
-                        'placeholder' => 'form.name_placeholder',
+                        'placeholder' => 'entities.App\Entity\Furniture.helpers.name',
                         'class'       => 'form-control',
                     ],
                 ]
@@ -36,10 +36,10 @@ final class FurnitureFilterType extends AbstractType
                 'category',
                 EnumType::class,
                 [
-                    'label'       => 'form.category',
+                    'label'       => 'entities.App\Entity\Furniture.properties.category',
                     'class'       => FurnitureCategory::class,
                     'required'    => false,
-                    'placeholder' => 'form.all_categories',
+                    'placeholder' => 'helpers.all_categories',
                     'attr'        => [
                         'class'          => 'form-select',
                         'data-specs-url' => $options['specs_url'] ?? null,
@@ -50,10 +50,10 @@ final class FurnitureFilterType extends AbstractType
                 'status',
                 EnumType::class,
                 [
-                    'label'       => 'form.status',
+                    'label'       => 'entities.App\Entity\Furniture.properties.status',
                     'class'       => ItemStatus::class,
                     'required'    => false,
-                    'placeholder' => 'form.all_statuses',
+                    'placeholder' => 'helpers.all_statuses',
                     'attr'        => ['class' => 'form-select'],
                 ]
             );
@@ -69,7 +69,7 @@ final class FurnitureFilterType extends AbstractType
                 'method'             => 'GET',
                 'csrf_protection'    => false,
                 'allow_extra_fields' => true,
-                'translation_domain' => 'furniture',
+                'translation_domain' => 'admin',
             ]
         );
     }// end configureOptions()

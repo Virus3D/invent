@@ -7,7 +7,9 @@ namespace App\Service;
 use App\Entity\Cartridge;
 use App\Entity\CartridgeInstallation;
 use App\Entity\InventoryItem;
+use App\Enum\InventoryCategory;
 use App\Repository\CartridgeInstallationRepository;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -30,10 +32,9 @@ final class CartridgeManager
         InventoryItem $printer,
         ?string $comment = null
     ): CartridgeInstallation {
-
         // Проверка: принтер должен быть в категории PRINTER.
-        if ($printer->getCategory()?->value !== 'printer') {
-            throw new \InvalidArgumentException('Можно установить картридж только на принтер');
+        if ($printer->getCategory() !== InventoryCategory::PRINTER) {
+            throw new \RuntimeException('Можно установить картридж только на принтер');
         }
 
         // Проверка склада.
@@ -85,7 +86,6 @@ final class CartridgeManager
         ?int $printedPages = null,
         ?string $comment = null
     ): void {
-
         if (!$installation->isInstalled()) {
             return;
         }
@@ -130,6 +130,9 @@ final class CartridgeManager
         );
     }// end returnToStock()
 
+    /**
+     * Получить активную установку картриджа на принтере.
+     */
     public function getActiveInstallation(InventoryItem $printer): ?CartridgeInstallation
     {
         return $this->installationRepo->findActiveForPrinter($printer);
@@ -145,6 +148,7 @@ final class CartridgeManager
         // Если картридж не указан, берем текущий установленный.
         if (!$cartridge) {
             $active = $this->getActiveInstallation($printer);
+
             if (!$active) {
                 return [
                     'date'       => null,
@@ -152,6 +156,7 @@ final class CartridgeManager
                     'confidence' => 'low',
                 ];
             }
+
             $cartridge = $active->getCartridge();
         }
 
@@ -171,9 +176,11 @@ final class CartridgeManager
 
         foreach ($history as $item) {
             $days = $item->getLifetimeDays();
+
             if ($days && $days > 0) {
                 $totalDays += $days;
                 $validCycles++;
+
                 if ($item->getPrintedPages()) {
                     $totalPages += $item->getPrintedPages();
                 }
@@ -210,7 +217,8 @@ final class CartridgeManager
 
                 if ($pagesLeft > 0) {
                     $daysLeft = $pagesLeft / $avgPagesPerDay;
-                    $predictedDate = (new \DateTimeImmutable())->modify("+{$daysLeft} days");
+                    $daysLeftInt = (int) ceil($daysLeft);
+                    $predictedDate = (new DateTimeImmutable())->modify("+{$daysLeftInt} days");
 
                     return [
                         'date'       => $predictedDate,
@@ -219,14 +227,16 @@ final class CartridgeManager
                     ];
                 }
             }
-        }
+        }// end if
 
         // Метод 2: По времени (фоллбэк).
         $daysSinceInstall = (float) $active->getInstalledAt()->diff(new \DateTimeImmutable())->format('%a');
         $daysLeft = $avgDays - $daysSinceInstall;
 
         if ($daysLeft > 0) {
-            $predictedDate = (new \DateTimeImmutable())->modify("+{$daysLeft} days");
+            $daysInt = (int) ceil($daysLeft);
+            $predictedDate = (new \DateTimeImmutable())->modify("+{$daysInt} days");
+
             return [
                 'date'       => $predictedDate,
                 'method'     => 'time_based',
@@ -242,9 +252,13 @@ final class CartridgeManager
         ];
     }// end predictReplacementDate()
 
+    /**
+     * Закрыть активную установку картриджа на принтере.
+     */
     private function closeActiveInstallation(InventoryItem $printer): void
     {
         $active = $this->getActiveInstallation($printer);
+
         if ($active) {
             $active->setRemovedAt(new \DateTimeImmutable());
             $active->setComment(

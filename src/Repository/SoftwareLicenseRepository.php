@@ -16,7 +16,7 @@ final class SoftwareLicenseRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, SoftwareLicense::class);
-    }
+    }// end __construct()
 
     /**
      * Найти лицензии по строке поиска (имя, ключ).
@@ -32,6 +32,5 @@ final class SoftwareLicenseRepository extends ServiceEntityRepository
             ->orderBy('l.name', 'ASC')
             ->getQuery()
             ->getResult();
-    }
-}
-
+    }// end search()
+}// end class

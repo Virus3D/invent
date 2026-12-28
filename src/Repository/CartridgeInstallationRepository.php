@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\Cartridge;
 use App\Entity\CartridgeInstallation;
 use App\Entity\InventoryItem;
+use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -17,6 +18,9 @@ final class CartridgeInstallationRepository extends ServiceEntityRepository
         parent::__construct($registry, CartridgeInstallation::class);
     }// end __construct()
 
+    /**
+     * Найти активную установку картриджа на принтере.
+     */
     public function findActiveForPrinter(InventoryItem $printer): ?CartridgeInstallation
     {
         return $this->createQueryBuilder('i')
@@ -30,7 +34,9 @@ final class CartridgeInstallationRepository extends ServiceEntityRepository
     }// end findActiveForPrinter()
 
     /**
-     * История завершенных установок для прогнозирования
+     * История завершенных установок для прогнозирования.
+     *
+     * @return CartridgeInstallation[]
      */
     public function findCompletedHistory(
         InventoryItem $printer,
@@ -53,50 +59,40 @@ final class CartridgeInstallationRepository extends ServiceEntityRepository
     }// end findCompletedHistory()
 
     /**
-     * Статистика использования картриджа за период
+     * Статистика использования картриджа за период.
+     *
+     * @return array<string, int|float>
      */
     public function getUsageStats(
         Cartridge $cartridge,
-        \DateTimeInterface $from,
-        \DateTimeInterface $to
+        DateTimeInterface $from,
+        DateTimeInterface $to
     ): array {
-        $qb = $this->createQueryBuilder('i');
+        $row = $this->createQueryBuilder('i')
+            ->select('COUNT(i.id) AS installations_count')
+            ->addSelect('COALESCE(SUM(i.printedPages), 0) AS total_pages')
+            ->addSelect('AVG(i.printedPages) AS avg_pages_per_install')
+            ->where('i.cartridge = :c')
+            ->andWhere('i.installedAt BETWEEN :from AND :to')
+            ->setParameter('c', $cartridge)
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->getQuery()
+            ->getSingleResult();
+
         return [
-            'installations_count'   => (clone $qb)
-                ->select('COUNT(i.id)')
-                ->where('i.cartridge = :c')
-                ->andWhere('i.installedAt BETWEEN :from AND :to')
-                ->setParameter('c', $cartridge)
-                ->setParameter('from', $from)
-                ->setParameter('to', $to)
-                ->getQuery()
-                ->getSingleScalarResult(),
-
-            'total_pages'           => (clone $qb)
-                ->select('COALESCE(SUM(i.printedPages), 0)')
-                ->where('i.cartridge = :c')
-                ->andWhere('i.installedAt BETWEEN :from AND :to')
-                ->setParameter('c', $cartridge)
-                ->setParameter('from', $from)
-                ->setParameter('to', $to)
-                ->getQuery()
-                ->getSingleScalarResult(),
-
-            'avg_pages_per_install' => (clone $qb)
-                ->select('AVG(i.printedPages)')
-                ->where('i.cartridge = :c')
-                ->andWhere('i.installedAt BETWEEN :from AND :to')
-                ->andWhere('i.printedPages IS NOT NULL')
-                ->setParameter('c', $cartridge)
-                ->setParameter('from', $from)
-                ->setParameter('to', $to)
-                ->getQuery()
-                ->getSingleScalarResult(),
+            'installations_count'   => (int) $row['installations_count'],
+            'total_pages'           => (int) $row['total_pages'],
+            'avg_pages_per_install' => $row['avg_pages_per_install'] !== null
+                ? (float) $row['avg_pages_per_install']
+                : 0.0,
         ];
     }// end getUsageStats()
 
     /**
-     * Картриджи, установленные сейчас на принтерах (для отчета)
+     * Картриджи, установленные сейчас на принтерах (для отчета).
+     *
+     * @return CartridgeInstallation[]
      */
     public function findCurrentlyInstalled(): array
     {

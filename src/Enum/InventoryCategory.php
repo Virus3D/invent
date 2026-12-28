@@ -27,8 +27,8 @@ enum InventoryCategory: string implements TranslatableInterface
     public function trans(TranslatorInterface $translator, ?string $locale = null): string
     {
         return $translator->trans(
-            "inventory_item.category.{$this->value}",
-            domain: 'inventory',
+            "category.{$this->value}",
+            domain: 'messages',
             locale: $locale
         );
     }// end trans()
@@ -199,7 +199,6 @@ enum InventoryCategory: string implements TranslatableInterface
      *
      * @return array{
      *     value: int|string,
-     *     label: string,
      *     icon: string,
      *     color: string,
      *     has_specifications: bool

@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Entity\BalanceHistory;
 use App\Entity\InventoryItem;
+use App\Enum\BalanceType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -19,6 +20,9 @@ final class BalanceHistoryRepository extends ServiceEntityRepository
         parent::__construct($registry, BalanceHistory::class);
     }// end __construct()
 
+    /**
+     * Сохранить сущность.
+     */
     public function save(BalanceHistory $entity, bool $flush = false): void
     {
         $this->getEntityManager()->persist($entity);
@@ -28,6 +32,9 @@ final class BalanceHistoryRepository extends ServiceEntityRepository
         }
     }// end save()
 
+    /**
+     * Удалить сущность.
+     */
     public function remove(BalanceHistory $entity, bool $flush = false): void
     {
         $this->getEntityManager()->remove($entity);
@@ -37,6 +44,11 @@ final class BalanceHistoryRepository extends ServiceEntityRepository
         }
     }// end remove()
 
+    /**
+     * Найти записи истории по предмету.
+     *
+     * @return BalanceHistory[]
+     */
     public function findByInventoryItem(InventoryItem $inventoryItem, ?int $limit = null): array
     {
         $qb = $this->createQueryBuilder('bh')
@@ -51,6 +63,11 @@ final class BalanceHistoryRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }// end findByInventoryItem()
 
+    /**
+     * Получить последние изменения баланса.
+     *
+     * @return BalanceHistory[]
+     */
     public function getRecentBalanceChanges(int $limit = 10): array
     {
         return $this->createQueryBuilder('bh')
@@ -62,19 +79,32 @@ final class BalanceHistoryRepository extends ServiceEntityRepository
             ->getResult();
     }// end getRecentBalanceChanges()
 
+    /**
+     * Получить статистику изменений баланса.
+     *
+     * @return array<string, int>
+     */
     public function getBalanceChangeStats(): array
     {
-        $qb = $this->createQueryBuilder('bh')
-            ->select(
-                [
-                    'COUNT(bh.id) as total_changes',
-                    'SUM(CASE WHEN bh.previousBalanceStatus = :onBalance AND bh.newBalanceStatus = :offBalance THEN 1 ELSE 0 END) as to_off_balance',
-                    'SUM(CASE WHEN bh.previousBalanceStatus = :offBalance AND bh.newBalanceStatus = :onBalance THEN 1 ELSE 0 END) as to_on_balance',
-                ]
+        $row = $this->createQueryBuilder('bh')
+            ->select('COUNT(bh.id) AS total_changes')
+            ->addSelect(
+                'SUM(CASE WHEN bh.previousBalanceType = :on AND bh.newBalanceType = :off THEN 1 ELSE 0 END)
+                    AS to_off_balance'
             )
-            ->setParameter('onBalance', 'on_balance')
-            ->setParameter('offBalance', 'off_balance');
+            ->addSelect(
+                'SUM(CASE WHEN bh.previousBalanceType = :off AND bh.newBalanceType = :on THEN 1 ELSE 0 END)
+                    AS to_on_balance'
+            )
+            ->setParameter('on',  BalanceType::ON_BALANCE)
+            ->setParameter('off', BalanceType::OFF_BALANCE)
+            ->getQuery()
+            ->getSingleResult();
 
-        return $qb->getQuery()->getSingleResult();
+        return [
+            'total_changes'  => (int) $row['total_changes'],
+            'to_off_balance' => (int) $row['to_off_balance'],
+            'to_on_balance'  => (int) $row['to_on_balance'],
+        ];
     }// end getBalanceChangeStats()
 }// end class

@@ -35,6 +35,7 @@ final class MaterialWriteOffService
         ?User $user = null,
         ?string $comment = null,
     ): void {
+        $this->validateTarget($targetType, $location, $inventoryItem);
         $this->validateQuantity($material, $quantity);
 
         $this->entityManager->beginTransaction();
@@ -118,8 +119,35 @@ final class MaterialWriteOffService
         if ($quantity <= 0) {
             throw new InvalidArgumentException('Quantity must be positive.');
         }
+
         if ($material->getQuantity() - $quantity < 0) {
             throw new InvalidArgumentException('Insufficient material quantity.');
         }
     }// end validateQuantity()
+
+    /**
+     * Проверить корректность целевого назначения списания.
+     */
+    private function validateTarget(
+        MaterialConsumptionTargetType $targetType,
+        ?Location $location,
+        ?InventoryItem $inventoryItem
+    ): void {
+        match ($targetType) {
+            MaterialConsumptionTargetType::LOCATION => $location !== null
+                ? null
+                : throw new InvalidArgumentException('Location is required for LOCATION target'),
+            MaterialConsumptionTargetType::INVENTORY_ITEM => $inventoryItem !== null
+                ? null
+                : throw new InvalidArgumentException('InventoryItem is required for INVENTORY_ITEM target'),
+        };
+
+        if ($targetType === MaterialConsumptionTargetType::LOCATION && $inventoryItem !== null) {
+            throw new InvalidArgumentException('InventoryItem must be null for LOCATION target');
+        }
+
+        if ($targetType === MaterialConsumptionTargetType::INVENTORY_ITEM && $location !== null) {
+            throw new InvalidArgumentException('Location must be null for INVENTORY_ITEM target');
+        }
+    }// end validateTarget()
 }// end class

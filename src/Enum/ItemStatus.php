@@ -9,6 +9,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 enum ItemStatus: string implements TranslatableInterface
 {
+    case NEW = 'new';
     case AVAILABLE = 'available';
     case IN_USE = 'in_use';
     case UNDER_REPAIR = 'under_repair';
@@ -16,7 +17,6 @@ enum ItemStatus: string implements TranslatableInterface
     case LOST = 'lost';
     case RESERVED = 'reserved';
     case ON_MAINTENANCE = 'on_maintenance';
-    case NEW = 'new';
     case BROKEN = 'broken';
     case FOR_PARTS = 'for_parts';
 
@@ -26,8 +26,8 @@ enum ItemStatus: string implements TranslatableInterface
     public function trans(TranslatorInterface $translator, ?string $locale = null): string
     {
         return $translator->trans(
-            "inventory_item.status.{$this->value}",
-            domain: 'inventory',
+            "status.{$this->value}",
+            domain: 'messages',
             locale: $locale
         );
     }// end trans()

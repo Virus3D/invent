@@ -2,83 +2,59 @@
 
 {% block main %}
     {% if stats is defined %}
-        <div class="row mb-4">
-            <div class="col-xl-3 col-md-6 mb-4">
-                <div class="card border-left-primary shadow h-100 py-2">
-                    <div class="card-body">
-                        <div class="row no-gutters align-items-center">
-                            <div class="col mr-2">
-                                <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                    {{ 'statistic.total_models'|trans(domain: 'cartridge') }}
-                                </div>
-                                <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                    {{ stats.totalModels }}
-                                </div>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3 mb-4">
+            <div class="col">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-uppercase small fw-bold text-primary mb-1">
+                                {{ 'statistic.total_models'|trans(domain: 'cartridge') }}
                             </div>
-                            <div class="col-auto h2">
-                                <i class="bi bi-box-seam text-primary"></i>
-                            </div>
+                            <div class="h4 mb-0 fw-bold">{{ stats.totalModels }}</div>
                         </div>
+                        <i class="bi bi-box-seam fs-2 text-primary"></i>
                     </div>
                 </div>
             </div>
 
-            <div class="col-xl-3 col-md-6 mb-4">
-                <div class="card border-left-success shadow h-100 py-2">
-                    <div class="card-body">
-                        <div class="row no-gutters align-items-center">
-                            <div class="col mr-2">
-                                <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                    {{ 'statistic.in_stock'|trans(domain: 'cartridge') }}
-                                </div>
-                                <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                    {{ stats.inStock }}
-                                </div>
+            <div class="col">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-uppercase small fw-bold text-success mb-1">
+                                {{ 'statistic.in_stock'|trans(domain: 'cartridge') }}
                             </div>
-                            <div class="col-auto h2">
-                                <i class="bi bi-check-circle text-success"></i>
-                            </div>
+                            <div class="h4 mb-0 fw-bold">{{ stats.inStock }}</div>
                         </div>
+                        <i class="bi bi-check-circle fs-2 text-success"></i>
                     </div>
                 </div>
             </div>
 
-            <div class="col-xl-3 col-md-6 mb-4">
-                <div class="card border-left-warning shadow h-100 py-2">
-                    <div class="card-body">
-                        <div class="row no-gutters align-items-center">
-                            <div class="col mr-2">
-                                <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                    {{ 'statistic.low_stock'|trans(domain: 'cartridge') }}
-                                </div>
-                                <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                    {{ stats.lowStock }}
-                                </div>
+            <div class="col">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-uppercase small fw-bold text-warning mb-1">
+                                {{ 'statistic.low_stock'|trans(domain: 'cartridge') }}
                             </div>
-                            <div class="col-auto h2">
-                                <i class="bi bi-exclamation-triangle text-warning"></i>
-                            </div>
+                            <div class="h4 mb-0 fw-bold">{{ stats.lowStock }}</div>
                         </div>
+                        <i class="bi bi-exclamation-triangle fs-2 text-warning"></i>
                     </div>
                 </div>
             </div>
 
-            <div class="col-xl-3 col-md-6 mb-4">
-                <div class="card border-left-info shadow h-100 py-2">
-                    <div class="card-body">
-                        <div class="row no-gutters align-items-center">
-                            <div class="col mr-2">
-                                <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                    {{ 'statistic.installed'|trans(domain: 'cartridge') }}
-                                </div>
-                                <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                    {{ stats.installed }}
-                                </div>
+            <div class="col">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-uppercase small fw-bold text-info mb-1">
+                                {{ 'statistic.installed'|trans(domain: 'cartridge') }}
                             </div>
-                            <div class="col-auto h2">
-                                <i class="bi bi-arrow-repeat text-info"></i>
-                            </div>
+                            <div class="h4 mb-0 fw-bold">{{ stats.installed }}</div>
                         </div>
+                        <i class="bi bi-arrow-repeat fs-2 text-info"></i>
                     </div>
                 </div>
             </div>

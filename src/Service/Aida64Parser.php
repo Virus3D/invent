@@ -31,34 +31,25 @@ final class Aida64Parser
     public function parse(string $htmlContent): SystemInfoDto
     {
         $crawler = new Crawler($htmlContent);
-        $dto     = new SystemInfoDto();
 
-        // 1. Операционная система
-        $dto->os = $this->extractOs($crawler);
-
-        // 2. Материнская плата
-        $dto->motherboard = $this->extractMotherboard($crawler);
-
-        // 3. Процессор
-        $dto->cpu = $this->extractCpu($crawler);
-
-        // 4. Оперативная память
-        $dto->ram = $this->extractRam($crawler);
-
-        $dto->ramModules = $this->extractRamModules($crawler);
-
-        // 5. Видеокарта (дискретная или встроенная – берём дискретную, если есть)
-        $dto->gpu = $this->extractGpu($crawler);
-
-        // 6. Накопитель (системный диск, с которого загружена ОС)
-        $dto->storage = $this->extractSystemDrive($crawler);
-
-        $dto->storageDevices = $this->extractStorageDevices($crawler);
-
-        // 7. Сетевой адрес (MAC-адрес)
-        $dto->networkAddress = $this->extractMacAddress($crawler);
-
-        return $dto;
+        return new SystemInfoDto(
+            // 1. Операционная система
+            os: $this->extractOs($crawler),
+            // 2. Материнская плата
+            motherboard: $this->extractMotherboard($crawler),
+            // 3. Процессор
+            cpu: $this->extractCpu($crawler),
+            // 4. Оперативная память
+            ram: $this->extractRam($crawler),
+            ramModules: $this->extractRamModules($crawler),
+            // 5. Видеокарта (дискретная или встроенная – берём дискретную, если есть)
+            gpu: $this->extractGpu($crawler),
+            // 6. Накопитель (системный диск, с которого загружена ОС)
+            storage: $this->extractSystemDrive($crawler),
+            storageDevices: $this->extractStorageDevices($crawler),
+            // 7. Сетевой адрес (MAC-адрес)
+            networkAddress: $this->extractMacAddress($crawler),
+        );
     }// end parse()
 
     /**
@@ -67,6 +58,7 @@ final class Aida64Parser
     private function extractOs(Crawler $crawler): string
     {
         $summaryTable = $this->getSectionTable($crawler, self::SECTION_AIDA);
+
         if (! $summaryTable) {
             return '';
         }
@@ -82,6 +74,7 @@ final class Aida64Parser
     private function extractMotherboard(Crawler $crawler): string
     {
         $summaryTable = $this->getSectionTable($crawler, self::SECTION_SUMMARY);
+
         if (! $summaryTable) {
             return '';
         }
@@ -97,6 +90,7 @@ final class Aida64Parser
     private function extractCpu(Crawler $crawler): string
     {
         $summaryTable = $this->getSectionTable($crawler, self::SECTION_SUMMARY);
+
         if (! $summaryTable) {
             return '';
         }
@@ -112,6 +106,7 @@ final class Aida64Parser
     private function extractRam(Crawler $crawler): string
     {
         $summaryTable = $this->getSectionTable($crawler, self::SECTION_SUMMARY);
+
         if (! $summaryTable) {
             return '';
         }
@@ -128,39 +123,59 @@ final class Aida64Parser
      */
     private function extractRamModules(Crawler $crawler): array
     {
-        $modules  = [];
         $spdTable = $this->getSectionTable($crawler, 'SPD');
+
         if (! $spdTable) {
-            return $modules;
+            return [];
         }
 
-        $rows          = $spdTable->filter('tr');
-        $currentModule = null;
+        /**
+         * Массив для накопления данных о модулях памяти.
+         *
+         * @var array<int, array<string, string>> $builders
+         */
+        $builders = [];
 
-        foreach ($rows as $row) {
+        /**
+         * Текущий обрабатываемый модуль памяти.
+         *
+         * @var array<string, string>|null $current
+         */
+        $current = null;
+
+        foreach ($spdTable->filter('tr') as $row) {
             $cells = (new Crawler($row))->filter('td');
+
             if ($cells->count() < 2) {
                 // Пропускаем строки без 2 ячеек (пустые или неполные).
                 continue;
             }
 
             $firstCell = $cells->eq(1);
+
             // Заголовок модуля: "[ DIMM1: Patriot Memory PSD38G1600L2 ]".
             if ('dt' === $firstCell->attr('class') && preg_match('/\[ (DIMM\d+): (.+) \]/', $firstCell->text(), $m)) {
                 // Сохраняем предыдущий модуль.
-                if (null !== $currentModule) {
-                    $modules[] = $currentModule;
+                if (null !== $current) {
+                    $builders[] = $current;
                 }
 
-                $currentModule        = new RamModuleDto();
-                $currentModule->slot  = $m[1];
-                $currentModule->model = $m[2];
+                $current = [
+                    'slot'         => $m[1],
+                    'manufacturer' => '',
+                    'model'        => $m[2],
+                    'size'         => '',
+                    'type'         => '',
+                    'speed'        => '',
+                    'timings'      => '',
+                    'voltage'      => '',
+                ];
 
                 continue;
             }
 
             // Если текущий модуль активен, извлекаем свойства.
-            if (null === $currentModule) {
+            if (null === $current) {
                 continue;
             }
 
@@ -176,47 +191,55 @@ final class Aida64Parser
             switch ($label) {
                 case 'Фирма':
                 case 'Производитель':
-                    $currentModule->manufacturer = $value;
+                    $current['manufacturer'] = $value;
 
                     break;
 
                 case 'Размер модуля':
-                    $currentModule->size = $value;
+                    $current['size'] = $value;
 
                     break;
 
                 case 'Тип памяти':
-                    $currentModule->type = $value;
+                    $current['type'] = $value;
 
                     break;
 
                 case 'Скорость памяти':
-                    $currentModule->speed = $value;
+                    $current['speed'] = $value;
 
                     break;
 
                 case 'Напряжение модуля':
-                    $currentModule->voltage = $value;
+                    $current['voltage'] = $value;
 
-                    break;
-                default:
                     break;
             }// end switch
 
             // Тайминги: строка вида "@ 800 МГц   11-11-11-28 (CL-RCD-RP-RAS) ...".
-            if (str_starts_with($label, '@ 800 МГц') || str_starts_with($label, '@ 800 MHz')) {
-                if (preg_match('/^(\d+-\d+-\d+-\d+)/', $value, $tm)) {
-                    $currentModule->timings = $tm[1];
-                }
+            if (preg_match('/@\s*\d+\s*(МГц|MHz)/u', $label) && preg_match('/^(\d+-\d+-\d+-\d+)/', $value, $tm)) {
+                $current['timings'] = $tm[1];
             }
         }// end foreach
 
         // Добавляем последний модуль.
-        if (null !== $currentModule) {
-            $modules[] = $currentModule;
+        if (null !== $current) {
+            $builders[] = $current;
         }
 
-        return $modules;
+        return array_map(
+            static fn (array $b): RamModuleDto => new RamModuleDto(
+                slot: $b['slot'],
+                manufacturer: $b['manufacturer'],
+                model: $b['model'],
+                size: $b['size'],
+                type: $b['type'],
+                speed: $b['speed'],
+                timings: $b['timings'],
+                voltage: $b['voltage'],
+            ),
+            $builders
+        );
     }// end extractRamModules()
 
     /**
@@ -229,8 +252,10 @@ final class Aida64Parser
     {
         foreach ($propTable as $row) {
             $cells = (new Crawler($row))->filter('td');
+
             if ($cells->count() >= 5) {
                 $rowLabel = mb_trim($cells->eq(3)->text());
+
                 if ($rowLabel === $label) {
                     return mb_trim($cells->eq(4)->text());
                 }
@@ -246,6 +271,7 @@ final class Aida64Parser
     private function extractGpu(Crawler $crawler): string
     {
         $summaryTable = $this->getSectionTable($crawler, self::SECTION_SUMMARY);
+
         if (! $summaryTable) {
             return '';
         }
@@ -253,12 +279,16 @@ final class Aida64Parser
         // В таблице может быть несколько строк "Видеоадаптер".
         $rows      = $summaryTable->filter('tr');
         $gpuValues = [];
+
         foreach ($rows as $row) {
             $cells = (new Crawler($row))->filter('td');
+
             if ($cells->count() >= 5) {
                 $label = mb_trim($cells->eq(3)->text());
+
                 if ('Видеоадаптер' === $label) {
                     $value = mb_trim($cells->eq(4)->text());
+
                     if ($value) {
                         $gpuValues[] = $value;
                     }
@@ -271,6 +301,7 @@ final class Aida64Parser
             $gpuValues,
             static fn ($v) => false !== mb_stripos($v, 'nvidia') || false !== mb_stripos($v, 'amd')
         );
+
         if (! empty($discrete)) {
             return reset($discrete);
         }
@@ -285,17 +316,21 @@ final class Aida64Parser
     private function extractSystemDrive(Crawler $crawler): string
     {
         $physicalTable = $this->getSectionTable($crawler, self::SECTION_PHYSICAL_DRIVES);
+
         if (! $physicalTable) {
             return '';
         }
 
         // Ищем строку заголовка диска, содержащую "C:".
         $rows = $physicalTable->filter('tr');
+
         foreach ($rows as $row) {
             $crawlerRow = new Crawler($row);
             $headerCell = $crawlerRow->filter('td.dt');
+
             if ($headerCell->count() > 0) {
                 $headerText = $headerCell->text();
+
                 if (str_contains($headerText, 'C:')) {
                     // Извлекаем модель и объём из заголовка вида:
                     // "[ Диск #1 - Patriot Blast (серийник) [111 ГБ] C: ]".
@@ -309,7 +344,7 @@ final class Aida64Parser
                     break;
                 }
             }
-        }
+        }// end foreach
 
         return '';
     }// end extractSystemDrive()
@@ -333,15 +368,20 @@ final class Aida64Parser
 
         // 1. Пробуем взять из раздела "Сеть Windows" – там есть таблица с сетевыми адаптерами.
         $networkTable = $this->getSectionTable($crawler, 'Сеть Windows');
+
         if ($networkTable) {
             // Ищем строки, содержащие "Аппаратный адрес".
             $rows = $networkTable->filter('tr');
+
             foreach ($rows as $row) {
                 $cells = (new Crawler($row))->filter('td');
+
                 if ($cells->count() >= 5) {
                     $label = mb_trim($cells->eq(3)->text());
+
                     if ('Аппаратный адрес' === $label) {
                         $mac = mb_trim($cells->eq(4)->text());
+
                         if (! empty($mac) && ! in_array($mac, $macAddresses)) {
                             $macAddresses[] = $mac;
                         }
@@ -353,8 +393,10 @@ final class Aida64Parser
         // 2. Если в "Сеть Windows" не нашли, пробуем "Первичный адрес MAC" из суммарной информации
         if (empty($macAddresses)) {
             $summaryTable = $this->getSectionTable($crawler, self::SECTION_SUMMARY);
+
             if ($summaryTable) {
                 $primaryMac = $this->extractValueFromTable($summaryTable, 'Первичный адрес MAC');
+
                 if (! empty($primaryMac)) {
                     $macAddresses[] = $primaryMac;
                 }
@@ -371,20 +413,26 @@ final class Aida64Parser
      */
     private function extractStorageDevices(Crawler $crawler): array
     {
-        $devices = [];
-
-        // 1. Получаем сырой список дисков из раздела "Физические диски"
+        // 1. Получаем сырой список дисков из раздела "Физические диски".
         $physicalTable = $this->getSectionTable($crawler, self::SECTION_PHYSICAL_DRIVES);
+
         if (! $physicalTable) {
-            return $devices;
+            return [];
         }
 
-        // Заголовки дисков – строки с классом "dt".
-        $driveHeaders = $physicalTable->filter('tr td.dt');
-        foreach ($driveHeaders as $header) {
+        /**
+         * Массив для накопления данных о устройствах хранения.
+         *
+         * @var array<string, array<string, mixed>> $builders
+         */
+        $builders = [];
+
+        foreach ($physicalTable->filter('tr td.dt') as $header) {
             $headerText = (new Crawler($header))->text();
+
             // Формат: "[ Диск #1 - Patriot Blast (A1AE076318DF00126420) [111 ГБ] C: ]".
             $pattern = '/\[ Диск #(\d+) - ([^\(\[]+)(?:\(([^)]+)\))?\s*\[([^\]]+)\](?:\s+([A-Z]:))?/u';
+
             if (! preg_match($pattern, $headerText, $matches)) {
                 // Альтернативный паттерн для дисков без серийного номера или буквы.
                 if (! preg_match('/\[ Диск #(\d+) - ([^\[\]]+)\[([^\]]+)\](?:\s+([A-Z]:))?/u', $headerText, $matches)) {
@@ -392,196 +440,219 @@ final class Aida64Parser
                 }
             }
 
-            $dto               = new StorageDeviceDto();
-            $dto->driveNumber  = (int) $matches[1];
-            $dto->model        = mb_trim($matches[2]);
-            $dto->serialNumber = $matches[3] ?? '';
-            $dto->capacity     = mb_trim($matches[4]);
-            $dto->driveLetter  = $matches[5] ?? '';
+            $model  = mb_trim($matches[2]);
+            $serial = $matches[3] ?? '';
 
-            $devices[$dto->model . $dto->serialNumber] = $dto;
-        }
+            $builders[$model . $serial] = [
+                'driveNumber'     => (int) $matches[1],
+                'model'           => $model,
+                'serialNumber'    => $serial,
+                'interface'       => '',
+                'capacity'        => mb_trim($matches[4]),
+                'type'            => '',
+                'formFactor'      => '',
+                'smartStatus'     => '',
+                'powerOnHours'    => '',
+                'powerCycleCount' => '',
+                'totalHostWrites' => '',
+                'totalHostReads'  => '',
+                'temperature'     => '',
+                'firmwareVersion' => '',
+                'controller'      => '',
+                'flashType'       => '',
+                'driveLetter'     => $matches[5] ?? '',
+            ];
+        }// end foreach
 
-        if (empty($devices)) {
+        if (empty($builders)) {
             return [];
         }
 
-        // 2. Обогащаем данными из раздела "ATA"
+        /**
+         * Ищет builder-ключ по модели (частичное совпадение в обе стороны).
+         */
+        $findKey = static function (string $model) use ($builders): ?string {
+            foreach ($builders as $key => $b) {
+                if (str_contains($b['model'], $model) || str_contains($model, $b['model'])) {
+                    return $key;
+                }
+            }
+
+            return null;
+        };
+
+        // 2. Обогащаем данными из раздела "ATA".
         $ataTable = $this->getSectionTable($crawler, self::SECTION_ATA);
+
         if ($ataTable) {
-            // В разделе ATA каждый диск представлен отдельной таблицей с dt-заголовком.
-            $ataHeaders = $ataTable->filter('tr td.dt');
-            foreach ($ataHeaders as $header) {
+            foreach ($ataTable->filter('tr td.dt') as $header) {
                 $headerText = (new Crawler($header))->text();
-                // Заголовок: "[ Patriot Blast (A1AE076318DF00126420) ]" или "[ KINGSTON SA400S37480G (50026B7382433101) ]".
-                if (preg_match('/\[ (.+?) \((.+?)\) \]/', $headerText, $matches)) {
-                    $model  = mb_trim($matches[1]);
-                    $serial = mb_trim($matches[2]);
 
-                    // Ищем соответствующий диск по модели и серийному номеру.
-                    $found = null;
-                    foreach ($devices as $device) {
-                        if (str_contains($device->model, $model) || str_contains($model, $device->model)) {
-                            $found = $device;
+                // Заголовок: "[ Patriot Blast (A1AE076318DF00126420) ]".
+                if (! preg_match('/\[ (.+?) \((.+?)\) \]/', $headerText, $matches)) {
+                    continue;
+                }
 
-                            break;
-                        }
-                    }
-                    if (! $found) {
-                        continue;
-                    }
+                $key = $findKey(mb_trim($matches[1]));
 
-                    // Таблица свойств находится в следующей строке.
-                    $headerRow = $header->parentNode;
-                    $nextRow   = $headerRow->nextSibling;
-                    while ($nextRow && 'tr' !== $nextRow->nodeName) {
-                        $nextRow = $nextRow->nextSibling;
-                    }
-                    if (! $nextRow) {
-                        continue;
-                    }
+                if (null === $key) {
+                    continue;
+                }
 
-                    $propTable = (new Crawler($nextRow))->filter('table tr');
-                    if (0 === $propTable->count()) {
-                        continue;
-                    }
+                $propTable = $this->getNextRowTable($header);
 
-                    // Извлекаем свойства.
-                    $found->interface       = $this->extractFromPropertiesTable($propTable, 'Тип устройства');
-                    $found->firmwareVersion = $this->extractFromPropertiesTable($propTable, 'Версия');
-                    $found->type            = $this->extractFromPropertiesTable($propTable, 'Скорость вращения');
-                    // Если скорость вращения "SSD", то тип SSD; если число, то HDD.
-                    if (false !== mb_stripos($found->type, 'SSD')) {
-                        $found->type = 'SSD';
-                    } elseif (is_numeric($found->type)) {
-                        $found->type = 'HDD';
-                    } else {
-                        $found->type = $this->extractFromPropertiesTable($propTable, 'Скорость вращения') ?: 'Unknown';
-                    }
+                if (null === $propTable) {
+                    continue;
+                }
 
-                    // Форм-фактор (например "2.5"").
-                    $found->formFactor = $this->extractFromPropertiesTable($propTable, 'Форм-фактор');
-                    // Дополнительные поля для SSD.
-                    $found->controller = $this->extractFromPropertiesTable($propTable, 'Тип контроллера');
-                    $found->flashType  = $this->extractFromPropertiesTable($propTable, 'Тип флэш-памяти');
-                }// end if
+                $builders[$key]['interface']       = $this->extractFromPropertiesTable($propTable, 'Тип устройства');
+                $builders[$key]['firmwareVersion'] = $this->extractFromPropertiesTable($propTable, 'Версия');
+
+                // Тип: "SSD" → SSD; число (rpm) → HDD; иначе — что дали, или Unknown.
+                $typeRaw = $this->extractFromPropertiesTable($propTable, 'Скорость вращения');
+
+                if (false !== mb_stripos($typeRaw, 'SSD')) {
+                    $builders[$key]['type'] = 'SSD';
+                } elseif (is_numeric($typeRaw)) {
+                    $builders[$key]['type'] = 'HDD';
+                } else {
+                    $builders[$key]['type'] = $typeRaw !== '' ? $typeRaw : 'Unknown';
+                }
+
+                $builders[$key]['formFactor'] = $this->extractFromPropertiesTable($propTable, 'Форм-фактор');
+                $builders[$key]['controller'] = $this->extractFromPropertiesTable($propTable, 'Тип контроллера');
+                $builders[$key]['flashType']  = $this->extractFromPropertiesTable($propTable, 'Тип флэш-памяти');
             }// end foreach
         }// end if
 
         // 3. Обогащаем данными из раздела "SMART".
         $smartTable = $this->getSectionTable($crawler, self::SECTION_SMART);
-        if ($smartTable) {
-            // Каждый диск в SMART имеет заголовок "[ Patriot Blast (A1AE076318DF00126420) ]".
-            $smartHeaders = $smartTable->filter('tr td.dt');
-            foreach ($smartHeaders as $header) {
-                $headerText = (new Crawler($header))->text();
-                if (preg_match('/\[ (.+?) \((.+?)\) \]/', $headerText, $matches)) {
-                    $model  = mb_trim($matches[1]);
-                    $serial = mb_trim($matches[2]);
 
-                    $found = null;
-                    foreach ($devices as $device) {
-                        if (str_contains($device->model, $model) || str_contains($model, $device->model)) {
-                            $found = $device;
+        if ($smartTable) {
+            foreach ($smartTable->filter('tr td.dt') as $header) {
+                $headerText = (new Crawler($header))->text();
+
+                if (! preg_match('/\[ (.+?) \((.+?)\) \]/', $headerText, $matches)) {
+                    continue;
+                }
+
+                $key = $findKey(mb_trim($matches[1]));
+
+                if (null === $key) {
+                    continue;
+                }
+
+                $attrTable = $this->getNextRowTable($header);
+
+                if (null === $attrTable) {
+                    continue;
+                }
+
+                foreach ($attrTable as $row) {
+                    $cells = (new Crawler($row))->filter('td');
+
+                    if ($cells->count() < 6) {
+                        continue;
+                    }
+
+                    $attrName = mb_trim($cells->eq(1)->text());
+                    $rawData  = mb_trim($cells->eq(5)->text());
+
+                    switch ($attrName) {
+                        case 'Power-On Hours Count':
+                            $builders[$key]['powerOnHours'] = $rawData;
 
                             break;
-                        }
-                    }
-                    if (! $found) {
-                        continue;
-                    }
 
-                    // Таблица атрибутов SMART – следующая строка.
-                    $headerRow = $header->parentNode;
-                    $nextRow   = $headerRow->nextSibling;
-                    while ($nextRow && 'tr' !== $nextRow->nodeName) {
-                        $nextRow = $nextRow->nextSibling;
-                    }
-                    if (! $nextRow) {
-                        continue;
-                    }
+                        case 'Power Cycle Count':
+                            $builders[$key]['powerCycleCount'] = $rawData;
 
-                    $attrTable = (new Crawler($nextRow))->filter('table tr');
-                    if (0 === $attrTable->count()) {
-                        continue;
-                    }
+                            break;
 
-                    // Парсим строки атрибутов.
-                    foreach ($attrTable as $row) {
-                        $cells = (new Crawler($row))->filter('td');
-                        if ($cells->count() < 6) {
-                            continue;
-                        }
-                        $attrName = mb_trim($cells->eq(1)->text());
-                        $rawData  = mb_trim($cells->eq(5)->text());
+                        case 'Lifetime Writes (GB)':
+                        case 'Lifetime Writes to Flash':
+                        case 'Host Writes (Sector Unit)':
+                            $builders[$key]['totalHostWrites'] = $rawData;
 
-                        switch ($attrName) {
-                            case 'Power-On Hours Count':
-                                $found->powerOnHours = $rawData;
+                            break;
 
-                                break;
+                        case 'Host Reads (Sector Unit)':
+                            $builders[$key]['totalHostReads'] = $rawData;
 
-                            case 'Power Cycle Count':
-                                $found->powerCycleCount = $rawData;
+                            break;
 
-                                break;
-
-                            case 'Lifetime Writes (GB)':
-                            case 'Lifetime Writes to Flash':
-                            case 'Host Writes (Sector Unit)':
-                                // Извлекаем число из строки вида "51.75 ТБ" или "452 ГБ".
-                                if (preg_match('/([\d\.]+)\s*([ТГM]Б)/iu', $rawData, $sizeMatches)) {
-                                    $found->totalHostWrites = $rawData;
-                                } else {
-                                    $found->totalHostWrites = $rawData;
-                                }
-
-                                break;
-
-                            case 'Host Reads (Sector Unit)':
-                                $found->totalHostReads = $rawData;
-
-                                break;
-
-                            case 'Temperature':
-                                // Извлекаем температуру, например "30, 30, 30".
-                                if (preg_match('/(\d+)/', $rawData, $tempMatch)) {
-                                    $found->temperature = $tempMatch[1] . ' °C';
-                                }
-
-                                break;
-
-                            case 'SSD Life Remaining':
-                            case 'SSD Life Left':
-                                $found->smartStatus = $rawData . '% remaining';
-
-                                break;
-                        }// end switch
-                    }// end foreach
-
-                    // Общий SMART-статус из сводки (если есть)
-                    // В конце таблицы SMART может быть строка с "Статус SMART" – но в данном отчёте её нет,
-                    // есть только атрибуты. Статус OK виден в "Суммарная информация" -> "SMART-статус жёстких дисков"
-                    // Попробуем взять оттуда.
-                    if (empty($found->smartStatus)) {
-                        $summaryTable = $this->getSectionTable($crawler, self::SECTION_SUMMARY);
-                        if ($summaryTable) {
-                            $globalSmart = $this->extractValueFromTable($summaryTable, 'SMART-статус жёстких дисков');
-                            if ($globalSmart) {
-                                $found->smartStatus = $globalSmart;
-                            } else {
-                                $found->smartStatus = 'OK';
+                        case 'Temperature':
+                            if (preg_match('/(\d+)/', $rawData, $tempMatch)) {
+                                $builders[$key]['temperature'] = $tempMatch[1] . ' °C';
                             }
-                        } else {
-                            $found->smartStatus = 'OK';
-                        }
-                    }
-                }// end if
+
+                            break;
+
+                        case 'SSD Life Remaining':
+                        case 'SSD Life Left':
+                            $builders[$key]['smartStatus'] = $rawData . '% remaining';
+
+                            break;
+                    }// end switch
+                }// end foreach
+
+                // Общий SMART-статус из сводки (если не был установлен по атрибуту).
+                if (empty($builders[$key]['smartStatus'])) {
+                    $summaryTable = $this->getSectionTable($crawler, self::SECTION_SUMMARY);
+                    $globalSmart  = $summaryTable
+                        ? $this->extractValueFromTable($summaryTable, 'SMART-статус жёстких дисков')
+                        : '';
+
+                    $builders[$key]['smartStatus'] = $globalSmart !== '' ? $globalSmart : 'OK';
+                }
             }// end foreach
         }// end if
 
-        return array_values($devices);
+        return array_map(
+            static fn (array $b): StorageDeviceDto => new StorageDeviceDto(
+                model:            $b['model'],
+                serialNumber:     $b['serialNumber'],
+                interface:        $b['interface'],
+                capacity:         $b['capacity'],
+                type:             $b['type'],
+                formFactor:       $b['formFactor'],
+                smartStatus:      $b['smartStatus'],
+                powerOnHours:     $b['powerOnHours'],
+                powerCycleCount:  $b['powerCycleCount'],
+                totalHostWrites:  $b['totalHostWrites'],
+                totalHostReads:   $b['totalHostReads'],
+                temperature:      $b['temperature'],
+                firmwareVersion:  $b['firmwareVersion'],
+                controller:       $b['controller'],
+                flashType:        $b['flashType'],
+                driveNumber:      $b['driveNumber'],
+                driveLetter:      $b['driveLetter'],
+            ),
+            array_values($builders)
+        );
     }// end extractStorageDevices()
+
+    /**
+     * Возвращает таблицу (Crawler по tr) из следующей строки после заголовка диска.
+     * AIDA64 кладёт таблицу свойств/атрибутов в TR, идущий сразу за TR с dt-заголовком.
+     */
+    private function getNextRowTable(\DOMNode $headerCell): ?Crawler
+    {
+        $headerRow = $headerCell->parentNode;
+        $nextRow   = $headerRow?->nextSibling;
+
+        while ($nextRow && 'tr' !== $nextRow->nodeName) {
+            $nextRow = $nextRow->nextSibling;
+        }
+
+        if (! $nextRow) {
+            return null;
+        }
+
+        $table = (new Crawler($nextRow))->filter('table tr');
+
+        return $table->count() > 0 ? $table : null;
+    }// end getNextRowTable()
 
     /**
      * Находит таблицу, относящуюся к указанному разделу.
@@ -592,6 +663,7 @@ final class Aida64Parser
     {
         // Ищем все TD.pt, фильтруем по тексту.
         $headerCells = $crawler->filter('TD.pt');
+
         foreach ($headerCells as $cell) {
             if (mb_trim($cell->textContent) !== $sectionTitle) {
                 continue;
@@ -599,15 +671,18 @@ final class Aida64Parser
 
             // Поднимаемся до родительской таблицы заголовка.
             $parentTable = $cell;
+
             while ($parentTable && 'table' !== $parentTable->nodeName) {
                 $parentTable = $parentTable->parentNode;
             }
+
             if (! $parentTable) {
                 continue;
             }
 
             // Ищем следующую таблицу на том же уровне (таблицу данных).
             $dataTable = $parentTable->nextElementSibling;
+
             while ($dataTable && 'table' !== $dataTable->nodeName) {
                 $dataTable = $dataTable->nextElementSibling;
             }
@@ -627,16 +702,21 @@ final class Aida64Parser
     private function extractValueFromTable(Crawler $table, string $label): string
     {
         $rows = $table->filter('TR');
+
         foreach ($rows as $row) {
             $cells = (new Crawler($row))->filter('TD');
+
             if (4 == $cells->count()) {
                 $cellLabel = mb_trim($cells->eq(2)->text());
+
                 if ($cellLabel === $label) {
                     return mb_trim($cells->eq(3)->text());
                 }
             }
+
             if ($cells->count() >= 5) {
                 $cellLabel = mb_trim($cells->eq(3)->text());
+
                 if ($cellLabel === $label) {
                     return mb_trim($cells->eq(4)->text());
                 }

@@ -8,7 +8,7 @@
     </div>
     <div class="card-body p-0">
         <div class="list-group list-group-flush">
-            {% for log in movementLogs|slice(0, 10) %}
+            {% for log in field.value|slice(0, 10) %}
                 <div class="list-group-item">
                     <div class="d-flex w-100 justify-content-between">
                         <small class="text-muted">
@@ -43,10 +43,10 @@
             {% endfor %}
         </div>
     </div>
-    {% if item.movementLogs|length > 10 %}
+    {% if item.field.value|length > 10 %}
         <div class="card-footer text-center">
             <small>
-                <a href="#">{{ 'move.history.show_all'|trans({'%count%': movementLogs|length}) }}</a>
+                <a href="#">{{ 'move.history.show_all'|trans({'%count%': field.value|length}) }}</a>
             </small>
         </div>
     {% endif %}

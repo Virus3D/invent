@@ -44,7 +44,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = new DateTimeImmutable();
-    }
+    }// end __construct()
 
     public function getId(): ?int
     {
@@ -123,6 +123,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     /**
      * Updates the 'updatedAt' timestamp before entity update.
      */
+    #[ORM\PreUpdate]
     public function updateTimestamps(): void
     {
         $this->updatedAt = new DateTimeImmutable();
@@ -134,7 +135,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function __serialize(): array
     {
         $data = (array) $this;
-        $data["\0" . self::class . "\0password"] = hash('crc32c', $this->password);
+        $data["\0" . self::class . "\0password"] = $this->password !== null ? hash('crc32c', $this->password) : '';
 
         return $data;
     }// end __serialize()

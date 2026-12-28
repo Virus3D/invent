@@ -62,7 +62,7 @@ final class MaterialCrudController extends AbstractCrudController
         return $crud
             ->showEntityActionsInlined()
             ->setPaginatorPageSize(50)
-            ->setDefaultRowAction(Action::DETAIL);
+            ->setDefaultSort(['name' => 'ASC']);
     }// end configureCrud()
 
     /**
@@ -84,7 +84,8 @@ final class MaterialCrudController extends AbstractCrudController
     {
         return $filters
             ->add('name')
-            ->add(EntityFilter::new('location'));
+            ->add(EntityFilter::new('location'))
+            ->add('checked');
     }// end configureFilters()
 
     /**
@@ -111,13 +112,10 @@ final class MaterialCrudController extends AbstractCrudController
             ->createAsGlobalAction();
 
         return $actions
-            ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->add(Crud::PAGE_INDEX, $writeOffLocation)
             ->add(Crud::PAGE_INDEX, $writeOffItem)
             ->add(Crud::PAGE_INDEX, $resetCheck)
-            ->add(Crud::PAGE_INDEX, $report)
-            ->add(Crud::PAGE_DETAIL, $writeOffLocation)
-            ->add(Crud::PAGE_DETAIL, $writeOffItem);
+            ->add(Crud::PAGE_INDEX, $report);
     }// end configureActions()
 
     /**
@@ -147,11 +145,17 @@ final class MaterialCrudController extends AbstractCrudController
             $data = $form->getData();
 
             try {
+                $user = $this->getUser();
+
+                if (!$user instanceof \App\Entity\User) {
+                    throw $this->createAccessDeniedException();
+                }
+
                 $this->writeOffService->writeOffToLocation(
                     $material,
                     (int) $data['quantity'],
                     $data['location'],
-                    $this->getUser(),
+                    $user,
                     $data['comment'] ?? null
                 );
                 $this->addFlash('success', $this->translator->trans('flash.write_off_location_success', domain: 'material'));
@@ -210,12 +214,18 @@ final class MaterialCrudController extends AbstractCrudController
             $data = $form->getData();
 
             try {
+                $user = $this->getUser();
+
+                if (!$user instanceof \App\Entity\User) {
+                    throw $this->createAccessDeniedException();
+                }
+
                 $inventoryItem = $data['inventoryItem'];
                 $this->writeOffService->writeOffToInventoryItem(
                     $material,
                     (int) $data['quantity'],
                     $inventoryItem,
-                    $this->getUser(),
+                    $user,
                     $data['comment'] ?? null
                 );
                 $request->getSession()->set('last_used_material_id', $material->getId());

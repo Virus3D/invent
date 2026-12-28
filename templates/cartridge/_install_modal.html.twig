@@ -137,6 +137,7 @@
                         {{ 'common.actions.install'|trans(domain='messages') }}
                     </button>
                 </div>
+                <input type="hidden" name="_token" value="{{ csrf_token('install_cartridge') }}">
             </form>
         </div>
     </div>

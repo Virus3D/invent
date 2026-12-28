@@ -28,19 +28,6 @@ class AppExtension extends AbstractExtension
     }// end getFunctions()
 
     /**
-     * Get Twig filters provided by this extension.
-     *
-     * @return array<int, \Twig\TwigFilter>
-     */
-    public function getFilters(): array
-    {
-        return [
-            new TwigFilter('category_icon', [$this, 'getCategoryIcon']),
-            new TwigFilter('category_color', [$this, 'getCategoryColor']),
-        ];
-    }// end getFilters()
-
-    /**
      * Get the InventoryCategory enum instance for a given value.
      */
     public function getCategoryEnum(string $value): ?InventoryCategory
@@ -57,22 +44,4 @@ class AppExtension extends AbstractExtension
     {
         return InventoryCategory::cases();
     }// end getAllCategories()
-
-    /**
-     * Get the icon associated with a category value.
-     */
-    public function getCategoryIcon(string $value): string
-    {
-        $category = InventoryCategory::tryFrom($value);
-        return $category ? $category->getIcon() : 'bi-question-circle';
-    }// end getCategoryIcon()
-
-    /**
-     * Get the color associated with a category value.
-     */
-    public function getCategoryColor(string $value): string
-    {
-        $category = InventoryCategory::tryFrom($value);
-        return $category ? $category->getColor() : 'secondary';
-    }// end getCategoryColor()
 }// end class

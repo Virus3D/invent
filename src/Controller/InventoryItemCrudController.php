@@ -7,11 +7,10 @@ namespace App\Controller;
 use App\Entity\CartridgeInstallation;
 use App\Entity\InventoryItem;
 use App\Entity\MovementLog;
-use App\Enum\BalanceType;
 use App\Enum\InventoryCategory;
-use App\Form\InventoryItemType;
-use App\Form\MoveInventoryType;
 use App\Form\MovementLogType;
+use App\Form\Type\AidaUploadType;
+use App\Form\Type\SpecificationsHiddenType;
 use App\Repository\CartridgeInstallationRepository;
 use App\Repository\CartridgeRepository;
 use App\Repository\InventoryItemRepository;
@@ -25,14 +24,19 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
-use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\DateField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
+use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\HiddenField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\MoneyField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
-use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -69,13 +73,114 @@ final class InventoryItemCrudController extends AbstractCrudController
     /**
      * @inheritDoc
      */
+    public function configureCrud(Crud $crud): Crud
+    {
+        return $crud
+            ->overrideTemplate('crud/index', 'inventory/index.html.twig')
+            // ->overrideTemplate('crud/detail', 'inventory/detail.html.twig')
+            ->overrideTemplate('crud/edit', 'inventory/edit.html.twig')
+            ->overrideTemplate('crud/new', 'inventory/new.html.twig')
+            ->showEntityActionsInlined()
+            ->setPaginatorPageSize(50)
+            ->setDefaultSort(['id' => 'ASC'])
+            ->setDefaultRowAction(Action::DETAIL)
+            ->setFormThemes(
+                [
+                    'admin/form_theme.html.twig',
+                    '@EasyAdmin/crud/form_theme.html.twig',
+                ]
+            );
+    }// end configureCrud()
+
+    /**
+     * @inheritDoc
+     */
     public function configureFields(string $pageName): iterable
     {
+        yield FormField::addColumn('col-md-8')
+            ->onlyOnDetail();
+
+        yield FormField::addFieldset('form.section.basic')
+            ->setIcon('bi bi-info-circle');
+
+        if (Crud::PAGE_EDIT === $pageName || Crud::PAGE_NEW === $pageName) {
+            yield TextField::new('name')->setColumns(8);
+            yield ChoiceField::new('category')
+                ->setChoices(InventoryCategory::cases())
+                ->setFormTypeOption(
+                    'attr',
+                    [
+                        'data-inventory-form-target' => 'categorySelector',
+                        'data-action'                => 'change->inventory-form#onCategoryChange',
+                    ]
+                )
+                ->setColumns(4);
+            yield ChoiceField::new('balanceType')
+                ->setFormTypeOption(
+                    'attr',
+                    [
+                        'data-action'                => 'change->inventory-form#onBalanceTypeChange',
+                        'data-inventory-form-target' => 'balanceType',
+                    ]
+                )
+                ->setColumns(4);
+            yield TextField::new('inventoryNumber')
+                ->setFormTypeOption(
+                    'attr',
+                    ['data-inventory-form-target' => 'inventoryNumberField']
+                )
+                ->setColumns(4);
+            yield TextField::new('serialNumber')
+                ->setColumns(4);
+            yield TextareaField::new('description')->setColumns(8);
+            yield ChoiceField::new('status')->setColumns(4);
+
+            // ── Финансы ──
+            yield FormField::addFieldset('form.section.financial')->setIcon('bi bi-cash-coin');
+            yield MoneyField::new('purchasePrice')->setCurrency('RUB')->setColumns(3);
+            yield DateField::new('purchaseDate')->setColumns(3);
+            yield ChoiceField::new('type')->setColumns(3);
+            yield DateField::new('commissioningDate')->setColumns(3);
+
+            // ── Локация ──
+            yield FormField::addFieldset('form.section.location')->setIcon('bi bi-geo-alt');
+            yield AssociationField::new('location')->setColumns(6);
+            yield TextField::new('responsiblePerson')->setColumns(6);
+            yield BooleanField::new('checked');
+
+            // ── Спецификации ──
+            yield FormField::addFieldset('form.section.specifications')->setIcon('bi bi-gear');
+            yield Field::new('specificationsUi')
+                ->setFormTypeOption('mapped', false)
+                ->setVirtual(true)
+                ->setLabel(false)
+                ->setTemplatePath('inventory/fields/specifications.html.twig');
+            // Скрытый JSON для отправки.
+            yield HiddenField::new('specifications')
+                ->setFormType(SpecificationsHiddenType::class)
+                ->setFormTypeOption('attr', ['data-inventory-form-target' => 'specificationsField']);
+
+            // ── AIDA64 (виртуальное поле с кастомным FormType) ──
+            yield FormField::addFieldset('form.section.aida')
+                ->setIcon('bi bi-file-earmark-arrow-up')->addCssClass('bg-warning');
+            yield Field::new('aidaUpload')
+                ->setFormType(AidaUploadType::class)
+                ->setFormTypeOption('mapped', false)
+                ->setVirtual(true)
+                ->setLabel(false)
+                ->setTemplatePath('inventory/fields/aida_upload.html.twig');
+
+            // --- Tips (виртуальный блок) ---
+            yield FormField::addFieldset()
+                ->setPropertySuffix('tips');
+
+            return;
+        }// end if
+
         yield TextField::new('inventoryNumber')
             ->setTemplatePath('fields/inventory_number.html.twig');
 
         yield TextField::new('name')
-            ->setHelp('inventory_item.form.name_help')
             ->setTemplatePath('fields/inventory_item.html.twig');
 
         yield TextField::new('serialNumber');
@@ -96,6 +201,25 @@ final class InventoryItemCrudController extends AbstractCrudController
             ->onlyOnDetail();
 
         yield BooleanField::new('checked');
+
+        yield Field::new('specifications')
+            ->setTemplatePath('inventory/fields/specifications.html.twig')
+            ->onlyOnDetail();
+
+        yield FormField::addColumn('col-md-4')
+            ->onlyOnDetail();
+        yield FormField::addFieldset('move.history.title')
+            ->setIcon('bi bi-clock-history')
+            ->onlyOnDetail();
+        yield CollectionField::new('movementLogs', false)
+            ->setTemplatePath('furniture/_move_history.html.twig')
+            ->onlyOnDetail();
+
+        yield FormField::addColumn('col-md-8')
+            ->onlyOnDetail();
+        yield Field::new('cartridgeBlock')
+            ->setTemplatePath('inventory/fields/cartridge_block.html.twig')
+            ->setLabel(false)->setVirtual(true)->onlyOnDetail();
     }// end configureFields()
 
     /**
@@ -129,7 +253,7 @@ final class InventoryItemCrudController extends AbstractCrudController
             ->linkToCrudAction('installCartridge')
             ->displayIf(fn (InventoryItem $item) => $item->getCategory() === InventoryCategory::PRINTER);
 
-        $removeCartridge = Action::new('removeCartridge', 'actions.cartridge.install')
+        $removeCartridge = Action::new('removeCartridge', 'actions.cartridge.uninstall')
             ->setIcon('fas fa-upload')
             ->linkToCrudAction('removeCartridge')
             ->displayIf(fn (InventoryItem $item) => $item->getCategory() === InventoryCategory::PRINTER);
@@ -146,63 +270,6 @@ final class InventoryItemCrudController extends AbstractCrudController
 
     /**
      * @inheritDoc
-     */
-    public function configureCrud(Crud $crud): Crud
-    {
-        return $crud
-            ->overrideTemplate('crud/index', 'inventory/index.html.twig')
-            ->overrideTemplate('crud/detail', 'inventory/detail.html.twig')
-            ->overrideTemplate('crud/edit', 'inventory/edit.html.twig')
-            ->overrideTemplate('crud/new', 'inventory/new.html.twig')
-            ->showEntityActionsInlined()
-            ->setPaginatorPageSize(50)
-            ->setDefaultSort(['id' => 'ASC'])
-            ->setDefaultRowAction(Action::DETAIL);
-    }// end configureCrud()
-
-    /**
-     * @inheritDoc
-     */
-    public function createEditFormBuilder(
-        EntityDto $entityDto,
-        KeyValueStore $formOptions,
-        AdminContext $context,
-    ): FormBuilderInterface {
-        // Передаём опцию specs_url в форму.
-        return $this->createFormBuilderForEntity(
-            $entityDto->getInstance(),
-            $formOptions->get('specs_url', $this->generateUrl('api_category_specs', ['category' => '__CATEGORY__']))
-        );
-    }// end createEditFormBuilder()
-
-    /**
-     * @inheritDoc
-     */
-    public function createNewFormBuilder(
-        EntityDto $entityDto,
-        KeyValueStore $formOptions,
-        AdminContext $context,
-    ): FormBuilderInterface {
-        return $this->createFormBuilderForEntity(
-            $entityDto->getInstance(),
-            $formOptions->get('specs_url', $this->generateUrl('api_category_specs', ['category' => '__CATEGORY__']))
-        );
-    }// end createNewFormBuilder()
-
-    /**
-     * @inheritDoc
-     */
-    private function createFormBuilderForEntity(?InventoryItem $entity, string $specsUrl): FormBuilderInterface
-    {
-        return $this->container->get('form.factory')->createBuilder(
-            InventoryItemType::class,
-            $entity,
-            ['specs_url' => $specsUrl]
-        );
-    }// end createFormBuilderForEntity()
-
-    /**
-     * @inheritDoc
      *
      * Расширенный detail: добавляет форму фильтрации инвентарных объектов
      * и отфильтрованный список для отображения в шаблоне.
@@ -216,36 +283,26 @@ final class InventoryItemCrudController extends AbstractCrudController
          */
         $item = $context->getEntity()->getInstance();
 
-        // ✅ Данные для блока картриджей
-        $activeInstallation = null;
-        $prediction = null;
-        $recentInstallations = [];
-
-        if ($item->getCategory()?->value === 'printer') {
+        if ($item->getCategory() === InventoryCategory::PRINTER) {
             $activeInstallation = $this->cartridgeManager->getActiveInstallation($item);
 
             if ($activeInstallation) {
-                $prediction = $this->cartridgeManager->predictReplacementDate(
-                    $item,
-                    $activeInstallation->getCartridge()
+                $item->setReplacementPrediction(
+                    $this->cartridgeManager->predictReplacementDate($item, $activeInstallation->getCartridge())
                 );
             }
 
-            $recentInstallations = $this->installationRepo->findBy(
-                ['printer' => $item],
-                ['installedAt' => 'DESC'],
-                5
+            $item->setActiveInstallation($activeInstallation);
+            $item->setRecentInstallations(
+                $this->installationRepo->findBy(
+                    ['printer' => $item],
+                    ['installedAt' => 'DESC'],
+                    5
+                )
             );
         }
 
         $response = parent::detail($context);
-
-        if ($response instanceof KeyValueStore) {
-            // Добавляем переменные для шаблона.
-            $response->set('active_installation', $activeInstallation);
-            $response->set('replacement_prediction', $prediction);
-            $response->set('recent_installations', $recentInstallations);
-        }
 
         return $response;
     }// end detail()
@@ -283,6 +340,7 @@ final class InventoryItemCrudController extends AbstractCrudController
         $log = new MovementLog();
         $log->setInventoryItem($item);
         $log->setFromLocation($item->getLocation());
+        $log->setMovedBy($this->getUser()?->getUserIdentifier() ?? 'system');
 
         $form = $this->createForm(MovementLogType::class, $log);
         $form->handleRequest($context->getRequest());
@@ -334,6 +392,12 @@ final class InventoryItemCrudController extends AbstractCrudController
         $printerId   = $request->request->get('printer_id');
         $cartridgeId = $request->request->get('cartridge_id');
         $comment     = trim($request->request->get('comment', ''));
+
+        if (!$printerId || !$cartridgeId) {
+            $this->addFlash('danger', 'Не переданы обязательные параметры');
+
+            return $this->redirectToIndex();
+        }
 
         /**
          * InventoryItem.

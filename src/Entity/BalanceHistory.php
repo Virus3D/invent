@@ -6,21 +6,23 @@ namespace App\Entity;
 
 use App\Enum\BalanceType;
 use App\Repository\BalanceHistoryRepository;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: BalanceHistoryRepository::class)]
-#[ORM\Table(name: 'balance_history')]
 #[ORM\HasLifecycleCallbacks]
+#[ORM\Table(name: 'balance_history')]
+#[ORM\Index(columns: ['inventory_item_id', 'changed_at'], name: 'idx_bh_item_date')]
 class BalanceHistory
 {
-    #[ORM\Id]
-    #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[ORM\GeneratedValue]
+    #[ORM\Id]
     private ?int $id = null;
 
-    #[ORM\ManyToOne(targetEntity: InventoryItem::class, inversedBy: 'balanceHistories')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: InventoryItem::class, inversedBy: 'balanceHistories')]
     private ?InventoryItem $inventoryItem = null;
 
     #[ORM\Column(type: 'string', length: 20, enumType: BalanceType::class)]
@@ -36,14 +38,18 @@ class BalanceHistory
     private ?string $changedBy = null;
 
     #[ORM\Column]
-    private ?\DateTimeImmutable $changedAt = null;
+    private ?DateTimeImmutable $changedAt = null;
 
     #[ORM\Column(type: Types::JSON, nullable: true)]
+
+    /**
+     * @var array<string, mixed>|null
+     */
     private ?array $additionalData = null;
 
     public function __construct()
     {
-        $this->changedAt = new \DateTimeImmutable();
+        $this->changedAt = new DateTimeImmutable();
     }// end __construct()
 
     public function getId(): ?int
@@ -59,6 +65,7 @@ class BalanceHistory
     public function setInventoryItem(?InventoryItem $inventoryItem): static
     {
         $this->inventoryItem = $inventoryItem;
+
         return $this;
     }// end setInventoryItem()
 
@@ -70,6 +77,7 @@ class BalanceHistory
     public function setPreviousBalanceType(BalanceType $previousBalanceType): static
     {
         $this->previousBalanceType = $previousBalanceType;
+
         return $this;
     }// end setPreviousBalanceType()
 
@@ -81,6 +89,7 @@ class BalanceHistory
     public function setNewBalanceType(BalanceType $newBalanceType): static
     {
         $this->newBalanceType = $newBalanceType;
+
         return $this;
     }// end setNewBalanceType()
 
@@ -92,6 +101,7 @@ class BalanceHistory
     public function setReason(?string $reason): static
     {
         $this->reason = $reason;
+
         return $this;
     }// end setReason()
 
@@ -103,20 +113,25 @@ class BalanceHistory
     public function setChangedBy(?string $changedBy): static
     {
         $this->changedBy = $changedBy;
+
         return $this;
     }// end setChangedBy()
 
-    public function getChangedAt(): ?\DateTimeImmutable
+    public function getChangedAt(): ?DateTimeImmutable
     {
         return $this->changedAt;
     }// end getChangedAt()
 
-    public function setChangedAt(\DateTimeImmutable $changedAt): static
+    public function setChangedAt(DateTimeImmutable $changedAt): static
     {
         $this->changedAt = $changedAt;
+
         return $this;
     }// end setChangedAt()
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getAdditionalData(): ?array
     {
         return $this->additionalData;
@@ -125,15 +140,21 @@ class BalanceHistory
     public function setAdditionalData(?array $additionalData): static
     {
         $this->additionalData = $additionalData;
+
         return $this;
     }// end setAdditionalData()
 
-    // Вспомогательные методы
     public function getChangeType(): string
     {
+        if (null === $this->previousBalanceType || null === $this->newBalanceType) {
+            return 'Изменение статуса баланса';
+        }
+
         if ($this->previousBalanceType->isOnBalance() && $this->newBalanceType->isOffBalance()) {
             return 'Перемещено за баланс';
-        } else if ($this->previousBalanceType->isOffBalance() && $this->newBalanceType->isOnBalance()) {
+        }
+
+        if ($this->previousBalanceType->isOffBalance() && $this->newBalanceType->isOnBalance()) {
             return 'Возвращено на баланс';
         }
 
@@ -142,12 +163,18 @@ class BalanceHistory
 
     public function getChangeIcon(): string
     {
+        if (null === $this->previousBalanceType || null === $this->newBalanceType) {
+            return 'fa-exchange-alt';
+        }
+
         if ($this->previousBalanceType->isOnBalance() && $this->newBalanceType->isOffBalance()) {
+            // С баланса за баланс.
             return 'fa-arrow-right';
-// С баланса за баланс
-        } else if ($this->previousBalanceType->isOffBalance() && $this->newBalanceType->isOnBalance()) {
+        }
+
+        if ($this->previousBalanceType->isOffBalance() && $this->newBalanceType->isOnBalance()) {
+            // С забаланса на баланс.
             return 'fa-arrow-left';
-// С забаланса на баланс
         }
 
         return 'fa-exchange-alt';
@@ -155,12 +182,14 @@ class BalanceHistory
 
     public function getChangeColor(): string
     {
+        if (null === $this->previousBalanceType || null === $this->newBalanceType) {
+            return 'info';
+        }
+
         if ($this->previousBalanceType->isOnBalance() && $this->newBalanceType->isOffBalance()) {
             return 'warning';
-// Предупреждение
-        } else if ($this->previousBalanceType->isOffBalance() && $this->newBalanceType->isOnBalance()) {
+        } elseif ($this->previousBalanceType->isOffBalance() && $this->newBalanceType->isOnBalance()) {
             return 'success';
-// Успех
         }
 
         return 'info';

@@ -36,8 +36,8 @@ class Cartridge
     private int $stockQuantity = 0;
 
     /**
- * Какие принтеры совместимы с этим типом картриджа
-*/
+     * Какие принтеры совместимы с этим типом картриджа
+     */
     #[ORM\JoinTable(name: 'cartridge_printer_compatibility')]
     #[ORM\ManyToMany(targetEntity: InventoryItem::class, inversedBy: 'compatibleCartridges')]
     private Collection $printers;
@@ -104,6 +104,9 @@ class Cartridge
         return $this;
     }// end setStockQuantity()
 
+    /**
+     * Уменьшить количество на складе.
+     */
     public function decreaseStock(int $amount = 1): static
     {
         $this->stockQuantity = max(0, $this->stockQuantity - $amount);
@@ -111,6 +114,9 @@ class Cartridge
         return $this;
     }// end decreaseStock()
 
+    /**
+     * Увеличить количество на складе.
+     */
     public function increaseStock(int $amount = 1): static
     {
         $this->stockQuantity += $amount;
@@ -123,6 +129,9 @@ class Cartridge
         return $this->printers;
     }// end getPrinters()
 
+    /**
+     * Добавить принтер в список совместимых.
+     */
     public function addPrinter(InventoryItem $printer): static
     {
         if (! $this->printers->contains($printer)) {
@@ -132,6 +141,9 @@ class Cartridge
         return $this;
     }// end addPrinter()
 
+    /**
+     * Удалить принтер из списка совместимых.
+     */
     public function removePrinter(InventoryItem $printer): static
     {
         $this->printers->removeElement($printer);

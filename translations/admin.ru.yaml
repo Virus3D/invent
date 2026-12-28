@@ -26,12 +26,37 @@ entities:
     properties:
       name: "Наименование"
       inventoryNumber: "Инвентарный номер"
+      inventoryNumberShot: "Инв. номер"
       serialNumber: "Серийный номер"
       category: "Категория"
+      description: "Описание"
+      balanceType: "Тип баланса"
       location: "Расположение"
       createdAt: "Добавлен"
       updatedAt: "Последнее обновление"
       checked: "Проверен"
+      status: "Статус"
+      type: "Тип"
+      purchasePrice: "Цена покупки"
+      purchaseDate: "Дата покупки"
+      commissioningDate: "Дата ввода в эксплуатацию"
+      responsiblePerson: "Ответственное лицо"
+      specifications: "Характеристики"
+    helpers:
+      name: "Например: Стационарный компьютер"
+      description: "Подробное описание, состояние, заметки..."
+      inventoryNumber: "Например: INV-000001"
+      serialNumber: "Например: SN123456789"
+      location: "Не назначено"
+      purchase_price: "Введите цену покупки"
+      purchase_date: "Выберите дату покупки"
+      commissioning_date: "Выберите дату ввода в эксплуатацию"
+      useful_life_months: "Введите срок в месяцах"
+      responsible_person: "Введите ФИО ответственного лица"
+      inventory_number_help: "Обязательно для объектов на балансе"
+      useful_life_help: "Срок полезного использования в месяцах"
+      all_categories: "Все категории"
+      all_statuses: "Все статусы"
 
   App\Entity\Location:
     singular: "Местоположение"
@@ -51,7 +76,6 @@ entities:
       licenseKey: "Лицензионный ключ"
       startDate: "Дата начала"
       endDate: "Дата окончания"
-      endDate_help: "Если лицензия бессрочная — оставьте поле пустым"
       valid: "Действительна"
       createdAt: "Дата добавления"
       updatedAt: "Последнее обновление"
@@ -102,8 +126,12 @@ entities:
       updatedAt: "Последнее обновление"
       checked: "Проверен"
       inventoryNumber: "Инвентарный номер"
+      inventoryNumberShot: "Инв. номер"
       description: "Описание"
       balanceType: "Тип баланса"
+      quantity: "Количество экземпляров"
+    helpers:
+      name: "Например: Стол офисный"
 
   App\Entity\User:
     singular: "Пользователь"
@@ -130,6 +158,10 @@ actions:
   batch_create: "Добавить несколько"
   import: "Импорт из Excel"
   download_template: "Скачать шаблон"
+  back_to_list: "К списку"
+  cartridge:
+    install: "Установить картридж"
+    uninstall: "Удалить картридж"
 
 form:
   section:
@@ -138,7 +170,9 @@ form:
     financial: "Финансовая информация"
     location: "Местоположение и ответственность"
     specifications: "Характеристики"
-  no_specifications_required: "Для выбранной категории характеристики заполнять не требуется"
+    aida: "Загрузить отчёт AIDA64"
+  responsible_person_help: "Укажите ответственного за данный предмет мебели"
+  quantity_help: "Если нужно создать несколько одинаковых единиц"
 
 colors:
   black: "Чёрный"
@@ -147,3 +181,25 @@ colors:
   yellow: "Жёлтый"
   color: "Цветной"
   other: "Другой"
+
+move:
+  history:
+    title: "История перемещений"
+
+helpers:
+  all_categories: "Все категории"
+  all_statuses: "Все статусы"
+
+help:
+  SoftwareLicense:
+    endDate: "Если лицензия бессрочная — оставьте поле пустым"
+
+placeholder:
+  SoftwareLicense:
+    name: "Например: Microsoft Office 365"
+    licenseKey: "XXXXX-XXXXX-XXXXX-XXXXX"
+    location: "Не привязана"
+
+value:
+  SoftwareLicense:
+    perpetual: "Бессрочная"

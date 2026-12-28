@@ -1,0 +1,44 @@
+{% extends '@EasyAdmin/crud/form_theme.html.twig' %}
+
+{% block _Furniture_ea_form_fieldset_tips_row %}
+    {% include 'furniture/_tips.html.twig' %}
+{% endblock %}
+{% block _Location_ea_form_fieldset_tips_row %}
+    {% include 'location/_tips.html.twig' %}
+{% endblock %}
+{% block _InventoryItem_ea_form_fieldset_tips_row %}
+    {% include 'inventory/_tips.html.twig' %}
+{% endblock %}
+{% block _Cartridge_ea_form_fieldset_tips_row %}
+    {% include 'cartridge/_tips.html.twig' %}
+{% endblock %}
+
+{% block _InventoryItem_specificationsUi_row %}
+<div data-inventory-form-target="specificationsSection">
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> {{ 'inventory_item.no_specifications'|trans(domain: 'messages') }}
+    </div>
+</div>
+{% endblock %}
+
+{% block _InventoryItem_aidaUpload_row %}
+    {% include 'inventory/_aida.html.twig' %}
+{% endblock %}
+
+
+{% block form_start %}
+    {% set is_inventory_form = form.vars.id == 'InventoryItem' or 'InventoryItem' in form.vars.id %}
+    {% if is_inventory_form %}
+        {% set item = form.vars.data ?? null %}
+        {% set attr = attr|merge({
+            'data-controller': 'inventory-form',
+            'data-inventory-form-form-target': 'form',
+            'data-inventory-form-aida-url-value': path('admin_inventory_aida_parse'),
+            'data-inventory-form-category-specs-url-value': path('admin_inventory_category_specs', {category: '__CATEGORY__'}),
+            'data-inventory-form-current-category-value': item and item.category ? item.category.value : '',
+            'data-inventory-form-current-specifications-value': item and item.specifications ? item.specifications|json_encode|e('html_attr') : '{}',
+        }) %}
+    {% endif %}
+
+    {{ parent() }}
+{% endblock %}

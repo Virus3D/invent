@@ -1,0 +1,10 @@
+{% set item = entity.instance %}
+
+{% if item.category and item.category.value == 'printer' %}
+    {{ include('cartridge/_cartridge_block.html.twig', {
+        item: item,
+        active_installation: item.activeInstallation,
+        replacement_prediction: item.replacementPrediction,
+        recent_installations: item.recentInstallations,
+    }) }}
+{% endif %}

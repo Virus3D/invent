@@ -1,23 +1,32 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
 
-{% form_theme form 'form/fields.html.twig' %}
 {% trans_default_domain 'material' %}
 
 {% block content_title %}
     {{ 'write_off.item.heading'|trans({'%name%': material.name}) }}
 {% endblock %}
 
+{% block page_actions %}
+    <a href="{{ ea_url().setController('App\\Controller\\MaterialCrudController').setAction('index') }}"
+       class="btn btn-secondary">
+        {{ 'common.actions.cancel'|trans(domain: 'messages') }}
+    </a>
+    <button type="submit" form="write-off-item-form" class="btn btn-primary">
+        {{ 'common.actions.submit'|trans(domain: 'messages') }}
+    </button>
+{% endblock %}
+
 {% block main %}
-    <p>{{ 'write_off.available_quantity'|trans }}: <strong>{{ material.quantity }}</strong></p>
+    <div class="col-lg-8">
+        <p class="text-muted">
+            {{ 'write_off.available_quantity'|trans }}:
+            <strong>{{ material.quantity }}</strong>
+        </p>
 
-    {{ form_start(form) }}
-        {{ form_row(form.quantity) }}
-        {{ form_row(form.inventoryItem) }}
-        {{ form_row(form.comment) }}
-
-        <button type="submit" class="btn btn-primary">{{ 'common.actions.submit'|trans(domain: 'messages') }}</button>
-        <a href="{{ ea_url().setController('App\\Controller\\MaterialCrudController').setAction('index') }}" class="btn btn-secondary">
-            {{ 'common.actions.cancel'|trans(domain: 'messages') }}
-        </a>
-    {{ form_end(form) }}
+        {{ form_start(form, {attr: {id: 'write-off-item-form'}}) }}
+            {{ form_row(form.quantity) }}
+            {{ form_row(form.inventoryItem) }}
+            {{ form_row(form.comment) }}
+        {{ form_end(form) }}
+    </div>
 {% endblock %}

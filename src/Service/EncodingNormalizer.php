@@ -41,12 +41,14 @@ final class EncodingNormalizer
         // 3. Убираем BOM (если есть) для UTF-8
         if ($encoding === 'UTF-8') {
             $content = $this->removeBom($content);
+
             return $content;
         }
 
         // 4. Преобразуем в UTF-8
         if ($encoding && $encoding !== 'UTF-8') {
             $converted = mb_convert_encoding($content, 'UTF-8', $encoding);
+
             if ($converted !== false) {
                 return $this->removeBom($converted);
             }
@@ -69,16 +71,19 @@ final class EncodingNormalizer
         if ($bom === "\x00\x00\xFE\xFF") {
             return 'UTF-32BE';
         }
+
         // UTF-32 LE.
         if ($bom === "\xFF\xFE\x00\x00") {
             return 'UTF-32LE';
         }
 
         $bom2 = substr($content, 0, 2);
+
         // UTF-16 BE.
         if ($bom2 === "\xFE\xFF") {
             return 'UTF-16BE';
         }
+
         // UTF-16 LE.
         if ($bom2 === "\xFF\xFE") {
             return 'UTF-16LE';
@@ -98,23 +103,25 @@ final class EncodingNormalizer
     private function removeBom(string $content): string
     {
         $boms = [
+            // UTF-32BE.
+            "\x00\x00\xFE\xFF",
+            // UTF-32LE.
+            "\xFF\xFE\x00\x00",
             // UTF-8.
             "\xEF\xBB\xBF",
             // UTF-16BE.
             "\xFE\xFF",
             // UTF-16LE.
             "\xFF\xFE",
-            // UTF-32BE.
-            "\x00\x00\xFE\xFF",
-            // UTF-32LE.
-            "\xFF\xFE\x00\x00",
         ];
+
         foreach ($boms as $bom) {
             if (str_starts_with($content, $bom)) {
                 $content = substr($content, strlen($bom));
                 break;
             }
         }
+
         return $content;
     }// end removeBom()
 }// end class

@@ -51,12 +51,10 @@ final class FurnitureType extends AbstractType
                 'inventoryNumber',
                 TextType::class,
                 [
-                    'label'      => 'furniture.form.inventory_number',
-                    'required'   => false,
-                    'attr'       => [
-                        'placeholder' => 'furniture.form.inventory_number_placeholder',
-                    ],
-                    'help'       => 'furniture.form.inventory_number_help',
+                    'label'    => 'furniture.form.inventory_number',
+                    'required' => false,
+                    'attr'     => ['placeholder' => 'furniture.form.inventory_number_placeholder'],
+                    'help'     => 'furniture.form.inventory_number_help',
                 ]
             )
             ->add(

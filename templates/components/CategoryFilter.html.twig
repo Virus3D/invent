@@ -2,19 +2,24 @@
 
 <div class="row mb-4">
     <div class="col-12">
-        <div class="card">
-            <div class="card-body">
-                <h6 class="card-subtitle mb-2 text-muted">{{ 'filter.title'|trans(domain: 'messages') }}:</h6>
-                <div role="group">
+        <div class="card border-1 shadow-sm">
+            <div class="card-body py-3">
+                <h6 class="card-subtitle mb-2 text-muted small text-uppercase fw-semibold">
+                    {{ 'filter.title'|trans(domain: 'messages') }}:
+                </h6>
+                <div class="d-flex flex-wrap gap-2" role="group">
                     <a href="{{ allUrl }}"
-                       class="btn {{ activeCategory ? 'btn-outline-primary' : 'btn-primary' }}">
-                        {{ 'common.all'|trans(domain: 'messages') }} ({{ countAll }})
+                       class="btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 {{ activeCategory ? 'btn-outline-secondary' : 'btn-primary' }}">
+                        {{ 'common.all'|trans(domain: 'messages') }}
+                        <span class="opacity-75">({{ countAll }})</span>
                     </a>
+
                     {% for code, item in list %}
                         <a href="{{ urls[code] }}"
-                           class="btn {{ activeCategory == item.category.value ? 'btn-' ~ item.category.color : 'btn-outline-' ~ item.category.color }}">
+                           class="btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 {{ activeCategory == item.category.value ? 'btn-' ~ item.category.color : 'btn-outline-' ~ item.category.color }}">
                             <i class="bi {{ item.category.icon }}"></i>
-                            {{ item.category|trans }} ({{ item.count }})
+                            <span>{{ item.category|trans }}</span>
+                            <span class="opacity-75">({{ item.count }})</span>
                         </a>
                     {% endfor %}
                 </div>

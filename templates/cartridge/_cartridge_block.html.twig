@@ -51,7 +51,7 @@
                     <form method="post"
                           action="{{ ea_url().setController('App\\Controller\\InventoryItemCrudController').setAction('removeCartridge') }}"
                           class="text-end"
-                          onsubmit="return confirm('{{ 'confirm.remove_cartridge'|trans({}, 'messages') }}')">
+                          onsubmit="return confirm('{{ 'confirm.remove_cartridge'|trans({}, 'messages')|e('js') }}')">
                         <input type="hidden" name="_token" value="{{ csrf_token('remove' ~ active_installation.id) }}">
                         <input type="hidden" name="installation_id" value="{{ active_installation.id }}">
                         <div class="input-group input-group-sm mb-2" style="min-width: 200px;">

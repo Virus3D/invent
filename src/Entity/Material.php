@@ -6,9 +6,10 @@ namespace App\Entity;
 
 use App\Repository\MaterialRepository;
 use DateTimeImmutable;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
-use Doctrine\Common\Collections\Collection;
 
 #[ORM\Entity(repositoryClass: MaterialRepository::class)]
 #[ORM\HasLifecycleCallbacks]
@@ -50,8 +51,9 @@ class Material
 
     public function __construct()
     {
-        $this->createdAt = new DateTimeImmutable();
-        $this->updatedAt = new DateTimeImmutable();
+        $this->createdAt    = new DateTimeImmutable();
+        $this->updatedAt    = new DateTimeImmutable();
+        $this->consumptions = new ArrayCollection();
     }// end __construct()
 
     /**
@@ -99,11 +101,14 @@ class Material
 
     public function setQuantity(int $quantity): static
     {
-        $this->quantity = $quantity;
+        $this->quantity = max(0, $quantity);
 
         return $this;
     }// end setQuantity()
 
+    /**
+     * Проверить, инвентаризирован ли материал.
+     */
     public function isChecked(): bool
     {
         return $this->checked;
@@ -137,4 +142,9 @@ class Material
 
         return $this;
     }// end setLocation()
+
+    public function getConsumptions(): Collection
+    {
+        return $this->consumptions;
+    }// end getConsumptions()
 }// end class

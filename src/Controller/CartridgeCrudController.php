@@ -24,6 +24,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class CartridgeCrudController extends AbstractCrudController
@@ -51,12 +52,16 @@ final class CartridgeCrudController extends AbstractCrudController
     {
         return $crud
             ->overrideTemplate('crud/index', 'cartridge/index.html.twig')
-            ->overrideTemplate('crud/new', 'cartridge/new.html.twig')
-            ->overrideTemplate('crud/edit', 'cartridge/edit.html.twig')
             ->overrideTemplate('crud/detail', 'cartridge/detail.html.twig')
             ->showEntityActionsInlined()
             ->setPaginatorPageSize(50)
-            ->setDefaultRowAction(Action::DETAIL);
+            ->setDefaultRowAction(Action::DETAIL)
+            ->setFormThemes(
+                [
+                    'admin/form_theme.html.twig',
+                    '@EasyAdmin/crud/form_theme.html.twig',
+                ]
+            );
     }// end configureCrud()
 
     /**
@@ -111,6 +116,11 @@ final class CartridgeCrudController extends AbstractCrudController
             ->setRequired(false)
             ->setFormTypeOption('multiple', true)
             ->setTemplatePath('fields/printers.html.twig');
+
+        // --- Tips (виртуальный блок) ---
+        yield FormField::addFieldset()
+            ->setPropertySuffix('tips')
+            ->onlyOnForms();
     }// end configureFields()
 
     /**
@@ -125,7 +135,16 @@ final class CartridgeCrudController extends AbstractCrudController
 
         return $actions
             ->add(Crud::PAGE_INDEX, Action::DETAIL)
-            ->add(Crud::PAGE_DETAIL, $addStock);
+            ->add(Crud::PAGE_DETAIL, $addStock)
+            ->update(
+                Crud::PAGE_INDEX,
+                Action::DELETE,
+                fn (Action $action) => $action->displayIf(
+                    fn (Cartridge $c) => !$c->getInstallations()->exists(
+                        fn ($k, $i) => $i->isInstalled()
+                    )
+                )
+            );
     }// end configureActions()
 
     /**
@@ -199,7 +218,7 @@ final class CartridgeCrudController extends AbstractCrudController
     {
         if ($entityInstance instanceof Cartridge) {
             if ($entityInstance->getInstallations()->exists(fn ($k, $i) => $i->isInstalled())) {
-                throw new \RuntimeException('Нельзя удалить картридж, который сейчас установлен на принтере');
+                throw new BadRequestHttpException('Нельзя удалить картридж, который сейчас установлен на принтере');
             }
         }
 
@@ -214,39 +233,12 @@ final class CartridgeCrudController extends AbstractCrudController
         $response = parent::index($context);
 
         if ($response instanceof KeyValueStore) {
-            $stats = $this->getCartridgeStats();
+            $stats = $this->entityManager
+                ->getRepository(Cartridge::class)
+                ->getDashboardStats();
             $response->set('stats', $stats);
         }
 
         return $response;
     }// end index()
-
-    /**
-     * Собирает статистику по картриджам: количество моделей, общий запас,
-     * модели с низким остатком и количество активных установок.
-     *
-     * @return array<string, int>
-     */
-    private function getCartridgeStats(): array
-    {
-        $repo = $this->entityManager->getRepository(Cartridge::class);
-        $all = $repo->findAll();
-
-        $totalModels = count($all);
-        $inStock     = array_sum(array_map(fn(Cartridge $c) => $c->getStockQuantity(), $all));
-        $lowStock    = count(array_filter($all, fn(Cartridge $c) => $c->getStockQuantity() < 2));
-        $installed   = array_sum(
-            array_map(
-                fn(Cartridge $c) => $c->getInstallations()->filter(fn($i) => $i->isInstalled())->count(),
-                $all
-            )
-        );
-
-        return [
-            'totalModels' => $totalModels,
-            'inStock'     => $inStock,
-            'lowStock'    => $lowStock,
-            'installed'   => $installed,
-        ];
-    }// end getCartridgeStats()
 }// end class

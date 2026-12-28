@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Trait;
 
 use App\Enum\InventoryCategory;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 trait SpecificationTrait
 {
@@ -13,13 +14,13 @@ trait SpecificationTrait
      *
      * @return array<string, string>
      */
-    private function getSpecificationLabels(InventoryCategory $category): array
+    private function getSpecificationLabels(InventoryCategory $category, TranslatorInterface $translator): array
     {
         $labels = [];
         $specKeys = $category->getAllowedSpecifications();
 
         foreach ($specKeys as $specKey) {
-            $labels[$specKey] = $this->translator->trans("inventory_item.spec_labels.{$specKey}");
+            $labels[$specKey] = $translator->trans("inventory_item.spec_labels.{$specKey}", domain: 'messages');
         }
 
         return $labels;

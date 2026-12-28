@@ -8,12 +8,10 @@ use App\Enum\InventoryCategory;
 use App\Service\Aida64Parser;
 use App\Service\EncodingNormalizer;
 use App\Trait\SpecificationTrait;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use ValueError;
 
@@ -24,8 +22,6 @@ final class InventoryApiController extends AbstractController
 
     public function __construct(
         private readonly TranslatorInterface $translator,
-        private readonly EntityManagerInterface $entityManager,
-        private readonly ValidatorInterface $validator,
     ) {
     }// end __construct()
 
@@ -54,7 +50,7 @@ final class InventoryApiController extends AbstractController
                     'hasSpecifications' => $categoryEnum->hasSpecifications(),
                     'requiredSpecs'     => $categoryEnum->getRequiredSpecifications(),
                     'allowedSpecs'      => $categoryEnum->getAllowedSpecifications(),
-                    'specLabels'        => $this->getSpecificationLabels($categoryEnum),
+                    'specLabels'        => $this->getSpecificationLabels($categoryEnum, $this->translator),
                     'template'          => $template,
                 ]
             );
@@ -82,22 +78,59 @@ final class InventoryApiController extends AbstractController
         EncodingNormalizer $encodingNormalizer,
     ): JsonResponse {
         $file = $request->files->get('aida_report');
-        if (! $file) {
-            return $this->json(['error' => 'Файл не загружен'], 400);
+
+        if (!$file || !$file->isValid()) {
+            return $this->json(
+                [
+                    'success' => false,
+                    'message' => $this->translator->trans('inventory_item.aida.file_not_uploaded', domain: 'inventory'),
+                ],
+                400
+            );
         }
 
         $rawContent = file_get_contents($file->getPathname());
 
-        // Нормализуем кодировку.
+        if ($rawContent === false) {
+            return $this->json(
+                [
+                    'success' => false,
+                    'message' => $this->translator->trans('inventory_item.aida.read_error', domain: 'inventory'),
+                ],
+                400
+            );
+        }
+
         $normalizedContent = $encodingNormalizer->normalizeToUtf8($rawContent);
 
         // Если содержимое пустое после нормализации – ошибка.
         if (empty(mb_trim($normalizedContent))) {
-            return $this->json(['error' => 'Файл пуст или содержит некорректные данные'], 400);
+            return $this->json(
+                [
+                    'success' => false,
+                    'message' => $this->translator->trans('inventory_item.aida.empty_file', domain: 'inventory'),
+                ],
+                400
+            );
         }
 
-        $systemInfo = $parser->parse($normalizedContent);
+        try {
+            $systemInfo = $parser->parse($normalizedContent);
 
-        return $this->json($systemInfo->toArray());
+            return $this->json(
+                [
+                    'success' => true,
+                    ...$systemInfo->toArray(),
+                ]
+            );
+        } catch (\Throwable $e) {
+            return $this->json(
+                [
+                    'success' => false,
+                    'message' => $this->translator->trans('inventory_item.aida.parse_error', domain: 'inventory'),
+                ],
+                422
+            );
+        }
     }// end parseAidaReport()
 }// end class

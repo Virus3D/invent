@@ -25,9 +25,9 @@ final class InventoryItemFilterType extends AbstractType
                 TextType::class,
                 [
                     'required' => false,
-                    'label'    => 'inventory_item.form.name',
+                    'label'    => 'entities.App\Entity\InventoryItem.properties.name',
                     'attr'     => [
-                        'placeholder' => 'inventory_item.form.name_placeholder',
+                        'placeholder' => 'entities.App\Entity\InventoryItem.helpers.name',
                         'class'       => 'form-control',
                     ],
                 ]
@@ -36,10 +36,10 @@ final class InventoryItemFilterType extends AbstractType
                 'category',
                 EnumType::class,
                 [
-                    'label'       => 'inventory_item.form.category',
+                    'label'       => 'entities.App\Entity\InventoryItem.properties.category',
                     'class'       => InventoryCategory::class,
                     'required'    => false,
-                    'placeholder' => 'inventory_item.form.all_categories',
+                    'placeholder' => 'helpers.all_categories',
                     'attr'        => [
                         'class'          => 'form-select',
                         'data-specs-url' => $options['specs_url'] ?? null,
@@ -50,10 +50,10 @@ final class InventoryItemFilterType extends AbstractType
                 'status',
                 EnumType::class,
                 [
-                    'label'       => 'inventory_item.form.status',
+                    'label'       => 'entities.App\Entity\InventoryItem.properties.status',
                     'class'       => ItemStatus::class,
                     'required'    => false,
-                    'placeholder' => 'inventory_item.form.all_statuses',
+                    'placeholder' => 'helpers.all_statuses',
                     'attr'        => ['class' => 'form-select'],
                 ]
             );
@@ -69,7 +69,7 @@ final class InventoryItemFilterType extends AbstractType
                 'method'             => 'GET',
                 'csrf_protection'    => false,
                 'allow_extra_fields' => true,
-                'translation_domain' => 'inventory',
+                'translation_domain' => 'admin',
             ]
         );
     }// end configureOptions()

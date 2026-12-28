@@ -6,6 +6,17 @@
     {{ 'report.title'|trans }}
 {% endblock %}
 
+{% block page_actions %}
+    <a href="{{ ea_url().setController('App\\Controller\\MaterialCrudController').setAction('exportExcel').set('start', start.format('Y-m-d')).set('end', end.format('Y-m-d')) }}"
+       class="btn btn-success">
+        <i class="fa fa-file-excel-o"></i> {{ 'report.export_excel'|trans }}
+    </a>
+    <a href="{{ ea_url().setController('App\\Controller\\MaterialCrudController').setAction('index') }}"
+       class="btn btn-secondary">
+        {{ 'common.navigation.back'|trans(domain: 'messages') }}
+    </a>
+{% endblock %}
+
 {% block main %}
     <form method="get" class="row g-3 mb-4">
         <div class="col-auto">
@@ -21,70 +32,75 @@
         </div>
     </form>
 
-    <h2>{{ 'report.aggregated.title'|trans }}</h2>
-    <table class="table table-striped">
-        <thead>
-            <tr>
-                <th>{{ 'report.aggregated.material'|trans }}</th>
-                <th>{{ 'report.aggregated.total_quantity'|trans }}</th>
-            </tr>
-        </thead>
-        <tbody>
-        {% for agg in aggregated %}
-            <tr>
-                <td>{{ agg.materialName ?? agg.materialId }}</td>
-                <td>{{ agg.totalQuantity }}</td>
-            </tr>
-        {% else %}
-            <tr><td colspan="2">{{ 'report.aggregated.empty'|trans }}</td></tr>
-        {% endfor %}
-        </tbody>
-    </table>
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="card-title mb-0">{{ 'report.aggregated.title'|trans }}</h5>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>{{ 'report.aggregated.material'|trans }}</th>
+                        <th>{{ 'report.aggregated.total_quantity'|trans }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for agg in aggregated %}
+                    <tr>
+                        <td>{{ agg.materialName ?? agg.materialId }}</td>
+                        <td>{{ agg.totalQuantity }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="2" class="text-center text-muted">{{ 'report.aggregated.empty'|trans }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
 
-    <h2>{{ 'report.detailed.title'|trans }}</h2>
-    <table class="table table-bordered">
-        <thead>
-            <tr>
-                <th>{{ 'report.detailed.date'|trans }}</th>
-                <th>{{ 'report.detailed.material'|trans }}</th>
-                <th>{{ 'report.detailed.quantity'|trans }}</th>
-                <th>{{ 'report.detailed.target'|trans }}</th>
-                <th>{{ 'report.detailed.user'|trans }}</th>
-                <th>{{ 'report.detailed.comment'|trans }}</th>
-            </tr>
-        </thead>
-        <tbody>
-        {% for consumption in consumptions %}
-            <tr>
-                <td>{{ consumption.consumedAt|date('d.m.Y H:i') }}</td>
-                <td>{{ consumption.material.name }}</td>
-                <td>{{ consumption.quantity }}</td>
-                <td>
-                    {% if consumption.targetType.value == 'location' %}
-                        {{ 'report.detailed.target_location'|trans({
-                            '%name%': consumption.targetLocation.name,
-                            '%room%': consumption.targetLocation.roomNumber
-                        }) }}
-                    {% else %}
-                        {{ 'report.detailed.target_item'|trans({
-                            '%name%': consumption.targetInventoryItem.name,
-                            '%inventory%': consumption.targetInventoryItem.inventoryNumber|default('—')
-                        }) }}
-                    {% endif %}
-                </td>
-                <td>{{ consumption.consumedBy ? consumption.consumedBy.username : '—' }}</td>
-                <td>{{ consumption.comment|default('—') }}</td>
-            </tr>
-        {% else %}
-            <tr><td colspan="6">{{ 'report.detailed.empty'|trans }}</td></tr>
-        {% endfor %}
-        </tbody>
-    </table>
-
-    <a href="{{ ea_url().setController('App\\Controller\\MaterialCrudController').setAction('exportExcel').set('start', start.format('Y-m-d')).set('end', end.format('Y-m-d')) }}" class="btn btn-success">
-        <i class="fa fa-file-excel-o"></i> {{ 'report.export_excel'|trans }}
-    </a>
-    <a href="{{ ea_url().setController('App\\Controller\\MaterialCrudController').setAction('index') }}" class="btn btn-secondary">
-        {{ 'common.navigation.back'|trans(domain: 'messages') }}
-    </a>
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">{{ 'report.detailed.title'|trans }}</h5>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-bordered mb-0">
+                <thead>
+                    <tr>
+                        <th>{{ 'report.detailed.date'|trans }}</th>
+                        <th>{{ 'report.detailed.material'|trans }}</th>
+                        <th>{{ 'report.detailed.quantity'|trans }}</th>
+                        <th>{{ 'report.detailed.target'|trans }}</th>
+                        <th>{{ 'report.detailed.user'|trans }}</th>
+                        <th>{{ 'report.detailed.comment'|trans }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for consumption in consumptions %}
+                    <tr>
+                        <td>{{ consumption.consumedAt|date('d.m.Y H:i') }}</td>
+                        <td>{{ consumption.material.name }}</td>
+                        <td>{{ consumption.quantity }}</td>
+                        <td>
+                            {% if consumption.targetType.value == 'location' %}
+                                {{ 'report.detailed.target_location'|trans({
+                                    '%name%': consumption.targetLocation.name,
+                                    '%room%': consumption.targetLocation.roomNumber
+                                }) }}
+                            {% else %}
+                                {{ 'report.detailed.target_item'|trans({
+                                    '%name%': consumption.targetInventoryItem.name,
+                                    '%inventory%': consumption.targetInventoryItem.inventoryNumber|default('—')
+                                }) }}
+                            {% endif %}
+                        </td>
+                        <td>{{ consumption.consumedBy ? consumption.consumedBy.username : '—' }}</td>
+                        <td>{{ consumption.comment|default('—') }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6">{{ 'report.detailed.empty'|trans }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
 {% endblock %}

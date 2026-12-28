@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Form;
 
 use App\Entity\InventoryItem;
-use App\Entity\Location;
 use App\Entity\MovementLog;
 use App\Form\Type\LocationFieldType;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
@@ -30,38 +29,39 @@ final class MovementLogType extends AbstractType
                 'inventoryItem',
                 EntityType::class,
                 [
-                    'class'        => InventoryItem::class,
+                    'mapped'       => InventoryItem::class,
                     'choice_label' => static fn (InventoryItem $item) => sprintf(
                         '%s (%s)',
                         $item->getName(),
                         $item->getInventoryNumber()
                     ),
+                    'disabled'     => true,
                 ]
             )
             ->add(
                 'fromLocation',
                 LocationFieldType::class,
                 [
-                    'label'        => 'move.form.from_location',
-                    'placeholder'  => 'move.not_specified',
-                    'required'     => false,
-                    'attr'         => ['data-inventory-move-target' => 'fromLocation'],
-                    'help'         => 'move.form.from_location_hint',
+                    'label'       => 'move.form.from_location',
+                    'placeholder' => 'move.not_specified',
+                    'required'    => false,
+                    'attr'        => ['data-inventory-move-target' => 'fromLocation'],
+                    'help'        => 'move.form.from_location_hint',
                 ]
             )
             ->add(
                 'toLocation',
                 LocationFieldType::class,
                 [
-                    'label'        => 'move.form.to_location',
-                    'placeholder'  => 'move.not_specified',
-                    'required'     => false,
-                    'attr'         => [
+                    'label'       => 'move.form.to_location',
+                    'placeholder' => 'move.not_specified',
+                    'required'    => false,
+                    'attr'        => [
                         'data-inventory-move-target' => 'toLocation',
                         'data-action'                => 'change->inventory-move#validateToLocation',
                     ],
-                    'help'         => 'move.form.to_location_hint',
-                    'constraints'  => [
+                    'help'        => 'move.form.to_location_hint',
+                    'constraints' => [
                         new NotBlank(message: 'move.form.to_location_required'),
                     ],
                 ]

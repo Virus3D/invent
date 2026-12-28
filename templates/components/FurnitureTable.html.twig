@@ -1,5 +1,3 @@
-{% trans_default_domain 'furniture' %}
-
 <div {{ attributes }}>
     {# ───── Форма фильтра ───── #}
     {{ form_start(form, {
@@ -10,9 +8,7 @@
     }) }}
         <div class="row g-2 mb-3">
             <div class="col-md-4">
-                {{ form_row(form.name, {
-                    attr: {'data-model': 'debounce(300)|formValues[name]'}
-                }) }}
+                {{ form_row(form.name) }}
             </div>
             <div class="col-md-4">
                 {{ form_row(form.category) }}
@@ -21,7 +17,6 @@
                 {{ form_row(form.status) }}
             </div>
         </div>
-        <noscript><button type="submit" class="btn btn-primary">Фильтр</button></noscript>
     {{ form_end(form) }}
 
     {# ───── Таблица ───── #}
@@ -61,21 +56,21 @@
                 <tr>
                     {% if 'inventory_number' in columns %}
                         {{ _self.th(
-                            'form.inventory_number_short'|trans,
+                            'entities.App\\Entity\\Furniture.properties.inventoryNumberShot'|trans(domain: 'admin'),
                             sortable['inventory_number']|default(null),
                             sortField, sortDirection
                         ) }}
                     {% endif %}
 
                     {{ _self.th(
-                        'form.name'|trans,
+                        'entities.App\\Entity\\Furniture.properties.name'|trans(domain: 'admin'),
                         sortable['name'],
                         sortField, sortDirection
                     ) }}
 
                     {% if 'location' in columns %}
                         {# Не сортируем: потребует JOIN и переусложнит запрос #}
-                        <th>{{ 'form.location'|trans }}</th>
+                        <th>{{ 'entities.App\\Entity\\Furniture.properties.location'|trans(domain: 'admin') }}</th>
                     {% endif %}
 
                     {% if 'created_at' in columns %}
@@ -88,7 +83,7 @@
 
                     {% if 'checked' in columns %}
                         {{ _self.th(
-                            'check.label'|trans,
+                            'entities.App\\Entity\\Furniture.properties.checked'|trans(domain: 'admin'),
                             sortable['checked']|default(null),
                             sortField, sortDirection
                         ) }}
@@ -136,7 +131,7 @@
                         {% if 'location' in columns %}
                             <td>
                                 {% if item.location %}
-                                    <a href="{{ ea_url().setController('App\\Controller\\LocationCurdController').setAction('detail').setEntityId(item.location.id) }}">
+                                    <a href="{{ ea_url().setController('App\\Controller\\LocationCrudController').setAction('detail').setEntityId(item.location.id) }}">
                                         {{ item.location }}
                                     </a>
                                 {% else %}
@@ -194,9 +189,9 @@
                     <tr>
                         <td colspan="{{ columns|length }}" class="text-center text-muted py-4">
                             <i class="bi bi-inbox display-6"></i>
-                            <p class="mt-2">{{ 'not'|trans }}</p>
+                            <p class="mt-2">{{ 'furniture.not'|trans }}</p>
                             <a href="{{ ea_url().setController('App\\Controller\\FurnitureCrudController').setAction('new') }}" class="btn btn-outline-primary mt-2">
-                                <i class="bi bi-plus-circle"></i> {{ 'show.add_first'|trans }}
+                                <i class="bi bi-plus-circle"></i> {{ 'common.actions.add'|trans(domain: 'messages') }}
                             </a>
                         </td>
                     </tr>

@@ -9,27 +9,31 @@
     <div class="card-body">
         <div class="row">
             <div class="col-md-6">
-                <h6><i class="bi bi-check-circle text-success"></i> {{ 'tips.do_title'|trans }}</h6>
-                <ul class="small">
-                    <li>{{ 'tips.do_unique_inventory_number'|trans }}</li>
-                    <li>{{ 'tips.do_fill_all_pc_specs'|trans }}</li>
-                    <li>{{ 'tips.do_serial_number_if_available'|trans }}</li>
-                    <li>{{ 'tips.do_describe_condition'|trans }}</li>
-                    <li>{{ 'tips.do_specific_names'|trans }}</li>
-                    <li>{{ 'tips.do_actual_location'|trans }}</li>
-                    <li>{{ 'tips.do_complete_specifications'|trans }}</li>
+                <h6 class="text-success">
+                    <i class="bi bi-check-circle"></i> {{ 'tips.do_title'|trans }}
+                </h6>
+                <ul class="list-unstyled small">
+                    <li><i class="bi bi-check text-success"></i> {{ 'tips.do_unique_inventory_number'|trans }}</li>
+                    <li><i class="bi bi-check text-success"></i> {{ 'tips.do_fill_all_pc_specs'|trans }}</li>
+                    <li><i class="bi bi-check text-success"></i> {{ 'tips.do_serial_number_if_available'|trans }}</li>
+                    <li><i class="bi bi-check text-success"></i> {{ 'tips.do_describe_condition'|trans }}</li>
+                    <li><i class="bi bi-check text-success"></i> {{ 'tips.do_specific_names'|trans }}</li>
+                    <li><i class="bi bi-check text-success"></i> {{ 'tips.do_actual_location'|trans }}</li>
+                    <li><i class="bi bi-check text-success"></i> {{ 'tips.do_complete_specifications'|trans }}</li>
                 </ul>
             </div>
             <div class="col-md-6">
-                <h6><i class="bi bi-exclamation-triangle text-warning"></i> {{ 'tips.dont_title'|trans }}</h6>
-                <ul class="small">
-                    <li>{{ 'tips.dont_duplicate_inventory_numbers'|trans }}</li>
-                    <li>{{ 'tips.dont_abbreviations_in_name'|trans }}</li>
-                    <li>{{ 'tips.dont_incomplete_description'|trans }}</li>
-                    <li>{{ 'tips.dont_inaccurate_location'|trans }}</li>
-                    <li>{{ 'tips.dont_generic_names'|trans }}</li>
-                    <li>{{ 'tips.dont_leaving_required_fields_empty'|trans }}</li>
-                    <li>{{ 'tips.dont_outdated_information'|trans }}</li>
+                <h6 class="text-danger">
+                    <i class="bi bi-x-circle"></i> {{ 'tips.dont_title'|trans }}
+                </h6>
+                <ul class="list-unstyled small">
+                    <li><i class="bi bi-x text-danger"></i> {{ 'tips.dont_duplicate_inventory_numbers'|trans }}</li>
+                    <li><i class="bi bi-x text-danger"></i> {{ 'tips.dont_abbreviations_in_name'|trans }}</li>
+                    <li><i class="bi bi-x text-danger"></i> {{ 'tips.dont_incomplete_description'|trans }}</li>
+                    <li><i class="bi bi-x text-danger"></i> {{ 'tips.dont_inaccurate_location'|trans }}</li>
+                    <li><i class="bi bi-x text-danger"></i> {{ 'tips.dont_generic_names'|trans }}</li>
+                    <li><i class="bi bi-x text-danger"></i> {{ 'tips.dont_leaving_required_fields_empty'|trans }}</li>
+                    <li><i class="bi bi-x text-danger"></i> {{ 'tips.dont_outdated_information'|trans }}</li>
                 </ul>
             </div>
         </div>

@@ -2,7 +2,7 @@
 {% if license.endDate %}
     {{ license.endDate|date('d.m.Y') }}
 {% else %}
-    <span class="badge badge-info">{{ 'license.perpetual'|trans(domain: 'license') }}</span>
+    <span class="badge badge-info">{{ 'value.SoftwareLicense.perpetual'|trans(domain: 'admin') }}</span>
 {% endif %}
 </td>
 

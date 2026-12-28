@@ -14,7 +14,6 @@ use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
-use LogicException;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
@@ -22,6 +21,10 @@ use function array_key_exists;
 use function in_array;
 use function sprintf;
 
+#[ORM\Index(columns: ['inventory_number'], name: 'idx_item_inv_num')]
+#[ORM\Index(columns: ['serial_number'], name: 'idx_item_serial')]
+#[ORM\Index(columns: ['category', 'balance_type'], name: 'idx_item_cat_bal')]
+#[ORM\Index(columns: ['status'], name: 'idx_item_status')]
 #[ORM\Entity(repositoryClass: InventoryItemRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 class InventoryItem
@@ -109,6 +112,17 @@ class InventoryItem
     #[ORM\OneToMany(mappedBy: 'targetInventoryItem', targetEntity: MaterialConsumption::class)]
     private Collection $materialConsumptions;
 
+    private ?CartridgeInstallation $activeInstallation = null;
+
+    private ?\DateTimeInterface $replacementPrediction = null;
+
+    /**
+     * Установленный картриджы.
+     *
+     * @var CartridgeInstallation[]
+     */
+    private array $recentInstallations = [];
+
     public function __construct()
     {
         $this->movementLogs     = new ArrayCollection();
@@ -136,26 +150,6 @@ class InventoryItem
     {
         $this->updatedAt = new DateTimeImmutable();
     }// end updateTimestamp()
-
-    /**
-     * Validates the inventory number before persisting or updating the entity.
-     *
-     * @throws LogicException If the inventory number is required but not provided.
-     */
-    #[ORM\PrePersist]
-    #[ORM\PreUpdate]
-    public function validateInventoryNumber(): void
-    {
-        // Если объект на балансе и категория требует инвентарного номера.
-        if ($this->balanceType->isOnBalance() && empty($this->inventoryNumber)) {
-            throw new LogicException('Инвентарный номер обязателен для объектов на балансе');
-        }
-
-        // Если объект за балансом, инвентарный номер должен быть пустым.
-        if ($this->balanceType->isOffBalance() && ! empty($this->inventoryNumber)) {
-            $this->inventoryNumber = null;
-        }
-    }// end validateInventoryNumber()
 
     /**
      * Get the unique identifier of the inventory item.
@@ -219,6 +213,9 @@ class InventoryItem
         return $this;
     }// end setInventoryNumber()
 
+    /**
+     * Проверить, инвентаризирован ли предмет.
+     */
     public function isChecked(): bool
     {
         return $this->checked;
@@ -296,7 +293,7 @@ class InventoryItem
         $this->balanceType = $balanceType;
 
         // Если статус баланса изменился, добавляем запись в историю.
-        if ($oldBalanceType !== $balanceType) {
+        if ($oldBalanceType !== null && $oldBalanceType !== $balanceType) {
             $history = new BalanceHistory();
             $history->setInventoryItem($this);
             $history->setPreviousBalanceType($oldBalanceType);
@@ -609,6 +606,7 @@ class InventoryItem
     /**
      * Validate specifications based on category requirements.
      */
+    #[Assert\Callback]
     public function validateSpecificationsForCategory(ExecutionContextInterface $context): void
     {
         if (! $this->category instanceof InventoryCategory) {
@@ -634,6 +632,7 @@ class InventoryItem
 
         // Validate specifications structure (only allowed keys for category).
         $allowedSpecs = $this->category->getAllowedSpecifications();
+
         if (! empty($allowedSpecs)) {
             foreach (array_keys($specifications) as $specKey) {
                 if (! in_array($specKey, $allowedSpecs, true)) {
@@ -684,14 +683,21 @@ class InventoryItem
      */
     public function moveToBalance(BalanceType $newStatus, string $reason, string $changedBy): void
     {
-        $this->setBalanceType($newStatus);
+        $old = $this->balanceType;
 
-        // Обновляем последнюю запись в истории с причиной и автором.
-        $latestHistory = $this->balanceHistories->last();
-        if ($latestHistory) {
-            $latestHistory->setReason($reason);
-            $latestHistory->setChangedBy($changedBy);
+        if ($old === $newStatus) {
+            return;
         }
+
+        $this->balanceType = $newStatus;
+        $history = new BalanceHistory();
+        $history->setInventoryItem($this)
+            ->setPreviousBalanceType($old)
+            ->setNewBalanceType($newStatus)
+            ->setReason($reason)
+            ->setChangedBy($changedBy)
+            ->setChangedAt(new \DateTimeImmutable());
+        $this->addBalanceHistory($history);
     }// end moveToBalance()
 
     /**
@@ -712,20 +718,28 @@ class InventoryItem
         return $this->compatibleCartridges;
     }// end getCompatibleCartridges()
 
+    /**
+     * Добавить совместимый картридж.
+     */
     public function addCompatibleCartridge(Cartridge $cartridge): static
     {
         if (!$this->compatibleCartridges->contains($cartridge)) {
             $this->compatibleCartridges[] = $cartridge;
             $cartridge->addPrinter($this);
         }
+
         return $this;
     }// end addCompatibleCartridge()
 
+    /**
+     * Удалить совместимый картридж.
+     */
     public function removeCompatibleCartridge(Cartridge $cartridge): static
     {
         if ($this->compatibleCartridges->removeElement($cartridge)) {
             $cartridge->removePrinter($this);
         }
+
         return $this;
     }// end removeCompatibleCartridge()
 
@@ -739,6 +753,51 @@ class InventoryItem
         return $this->materialConsumptions;
     }// end getMaterialConsumptions()
 
+    public function getActiveInstallation(): ?CartridgeInstallation
+    {
+        return $this->activeInstallation;
+    }// end getActiveInstallation()
+
+    public function setActiveInstallation(?CartridgeInstallation $activeInstallation): self
+    {
+        $this->activeInstallation = $activeInstallation;
+
+        return $this;
+    }// end setActiveInstallation()
+
+    public function getReplacementPrediction(): ?\DateTimeInterface
+    {
+        return $this->replacementPrediction;
+    }// end getReplacementPrediction()
+
+    public function setReplacementPrediction(?\DateTimeInterface $replacementPrediction): self
+    {
+        $this->replacementPrediction = $replacementPrediction;
+
+        return $this;
+    }// end setReplacementPrediction()
+
+    /**
+     * @return CartridgeInstallation[]
+     */
+    public function getRecentInstallations(): array
+    {
+        return $this->recentInstallations;
+    }// end getRecentInstallations()
+
+    /**
+     * @param CartridgeInstallation[] $recentInstallations
+     */
+    public function setRecentInstallations(array $recentInstallations): self
+    {
+        $this->recentInstallations = $recentInstallations;
+
+        return $this;
+    }// end setRecentInstallations()
+
+    /**
+     * Строковое представление предмета.
+     */
     public function __toString(): string
     {
         return sprintf(

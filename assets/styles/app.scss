@@ -15,3 +15,7 @@ td.actions .btn-label{ display: none }
     padding: .375rem .75rem;
     block-size: 34px;
 }
+
+.focus .ts-control, .plugin-dropdown_input.focus .ts-dropdown .dropdown-input{
+    box-shadow: none !important;
+}

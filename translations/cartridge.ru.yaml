@@ -33,6 +33,7 @@ specifications:
   installed_all: "Всего установок"
   added: "Пополнить склад"
   stock_quantity: "Остаток на складе"
+  not_specified: "- не задано -"
 
 status:
   in_stock: "В наличии"

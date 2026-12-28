@@ -13,7 +13,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: CartridgeInstallationRepository::class)]
 #[ORM\Table(name: 'cartridge_installations')]
 #[ORM\Index(columns: ['printer_id', 'removed_at'])]
-// Для быстрого поиска активных
 class CartridgeInstallation
 {
     #[ORM\Id]
@@ -61,6 +60,7 @@ class CartridgeInstallation
     public function setCartridge(?Cartridge $cartridge): static
     {
         $this->cartridge = $cartridge;
+
         return $this;
     }// end setCartridge()
 
@@ -72,6 +72,7 @@ class CartridgeInstallation
     public function setPrinter(?InventoryItem $printer): static
     {
         $this->printer = $printer;
+
         return $this;
     }// end setPrinter()
 
@@ -88,9 +89,13 @@ class CartridgeInstallation
     public function setRemovedAt(?\DateTimeImmutable $removedAt): static
     {
         $this->removedAt = $removedAt;
+
         return $this;
     }// end setRemovedAt()
 
+    /**
+     * Проверить, установлена ли картридж.
+     */
     public function isInstalled(): bool
     {
         return $this->removedAt === null;
@@ -104,6 +109,7 @@ class CartridgeInstallation
     public function setPrintedPages(?int $printedPages): static
     {
         $this->printedPages = $printedPages;
+
         return $this;
     }// end setPrintedPages()
 
@@ -115,19 +121,21 @@ class CartridgeInstallation
     public function setComment(?string $comment): static
     {
         $this->comment = $comment;
+
         return $this;
     }// end setComment()
 
     /**
      * Длительность установки в днях (если картридж снят)
      */
-    public function getLifetimeDays(): ?float
+    public function getLifetimeDays(): ?int
     {
         if (!$this->removedAt) {
             return null;
         }
+
         $diff = $this->installedAt->diff($this->removedAt);
-        return (float) $diff->format('%a');
-// Всего дней
+
+        return (int) $diff->format('%a');
     }// end getLifetimeDays()
 }// end class

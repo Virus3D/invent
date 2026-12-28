@@ -1,4 +1,4 @@
-{% extends '@EasyAdmin/page/content.html.twig' %}
+{% extends '@EasyAdmin/crud/detail.html.twig' %}
 
 {% trans_default_domain 'cartridge' %}
 {% set cartridge = entity.instance %}
@@ -53,7 +53,7 @@
                     <li class="list-group-item d-flex justify-content-between">
                         <span class="text-muted">{{ 'specifications.yield_pages'|trans }}</span>
                         <span class="fw-semibold">
-                            {{ cartridge.yieldPages ? cartridge.yieldPages|number_format(0, ',', ' ') : 'Не указан' }}
+                            {{ cartridge.yieldPages ? cartridge.yieldPages|number_format(0, ',', ' ') : 'specifications.not_specified'|trans }}
                         </span>
                     </li>
                     <li class="list-group-item d-flex justify-content-between">
@@ -77,6 +77,7 @@
                                    min="1" max="100" value="1" required>
                             <button class="btn btn-outline-success" type="submit">{{ 'common.actions.add'|trans(domain: 'messages') }}</button>
                         </div>
+                        <input type="hidden" name="_token" value="{{ csrf_token('add_stock_' ~ cartridge.id) }}">
                     </form>
                 </div>
             </div>
@@ -116,6 +117,31 @@
                                 {{ stats.avg_pages_per_install ? stats.avg_pages_per_install|round(0)|number_format(0, ',', ' ') : '—' }}
                             </div>
                             <small class="text-muted">{{ 'statistic.avg_per_install'|trans }}</small>
+                        </div>
+                    </div>
+                    <hr/>
+                    <div class="row text-center">
+                        <div class="col-4 border-end">
+                            <div class="h4 mb-0">{{ cartridge.installations|length }}</div>
+                            <small class="text-muted">{{ 'statistic.installations'|trans }}</small>
+                        </div>
+                        <div class="col-4 border-end">
+                            <div class="h4 mb-0">
+                                {{ cartridge.installations|filter(i => i.installed)|length }}
+                            </div>
+                            <small class="text-muted">{{ 'statistic.in_operation'|trans }}</small>
+                        </div>
+                        <div class="col-4">
+                            <div class="h4 mb-0">
+                                {% set completed = cartridge.installations|filter(i => i.removedAt and i.lifetimeDays is not null) %}
+                                {% if completed|length > 0 %}
+                                    {% set total = completed|reduce((carry, i) => carry + i.lifetimeDays, 0) %}
+                                    {{ (total / completed|length)|round(0) }} {{ 'statistic.days'|trans }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </div>
+                            <small class="text-muted">{{ 'statistic.average_term'|trans }}</small>
                         </div>
                     </div>
                 </div>

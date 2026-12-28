@@ -26,6 +26,8 @@ use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * CRUD-контроллер для управления пользователями.
@@ -160,6 +162,7 @@ final class UserCrudController extends AbstractCrudController
                 $form = $event->getForm();
 
                 $plainPassword = $form->get('plainPassword')->getData();
+
                 if ($plainPassword) {
                     $hashedPassword = $this->passwordHasher->hashPassword($user, $plainPassword);
                     $user->setPassword($hashedPassword);
@@ -178,6 +181,7 @@ final class UserCrudController extends AbstractCrudController
     public function resetPassword(AdminContext $context): Response
     {
         $user = $context->getEntity()->getInstance();
+
         if (!$user instanceof User) {
             throw $this->createNotFoundException();
         }
@@ -187,10 +191,19 @@ final class UserCrudController extends AbstractCrudController
                 'newPassword',
                 RepeatedType::class,
                 [
-                    'type'           => PasswordType::class,
-                    'first_options'  => ['label' => 'Новый пароль'],
-                    'second_options' => ['label' => 'Повторите пароль'],
-                    'mapped'         => false,
+                    'type'            => PasswordType::class,
+                    'first_options'   => [
+                        'label' => 'Новый пароль',
+                        'attr'  => ['minlength' => 8],
+                    ],
+                    'second_options'  => ['label' => 'Повторите пароль'],
+                    'invalid_message' => 'Пароли не совпадают',
+                    'required'        => true,
+                    'mapped'          => false,
+                    'constraints'     => [
+                        new NotBlank(),
+                        new Length(min: 8),
+                    ],
                 ]
             )
             ->getForm();
@@ -225,6 +238,7 @@ final class UserCrudController extends AbstractCrudController
     public function persistEntity(EntityManagerInterface $entityManager, object $entityInstance): void
     {
         $user = $entityInstance;
+
         // Если пароль не был задан (например, при создании), можно выбросить исключение.
         if (null === $user->getPassword()) {
             throw new \RuntimeException('Пароль обязателен для нового пользователя.');

@@ -46,35 +46,18 @@ final class InventoryItemRepository extends ServiceEntityRepository
      *
      * @return InventoryItem[]
      */
-    public function findByLocation(?int $locationId): array
+    public function findByLocation(?Location $location): array
     {
-        $qb = $this->createQueryBuilder('i')
-            ->orderBy('i.name', 'ASC');
+        $qb = $this->createQueryBuilder('i')->orderBy('i.name', 'ASC');
 
-        if ($locationId) {
-            $qb->andWhere('i.location = :locationId')
-                ->setParameter('locationId', $locationId);
+        if ($location !== null) {
+            $qb->andWhere('i.location = :location')->setParameter('location', $location);
         } else {
             $qb->andWhere('i.location IS NULL');
         }
 
         return $qb->getQuery()->getResult();
     }// end findByLocation()
-
-    /**
-     * Finds inventory items of category 'pc' that have non-null specifications.
-     *
-     * @return InventoryItem[] Returns an array of InventoryItem objects
-     */
-    public function findWithSpecifications(): array
-    {
-        return $this->createQueryBuilder('i')
-            ->where('i.category = :category')
-            ->andWhere('i.specifications IS NOT NULL')
-            ->setParameter('category', 'pc')
-            ->getQuery()
-            ->getResult();
-    }// end findWithSpecifications()
 
     /**
      * Получить статистику по категориям.
@@ -92,6 +75,7 @@ final class InventoryItemRepository extends ServiceEntityRepository
         $results = $query->getResult();
 
         $statistics = [];
+
         foreach ($results as $row) {
             try {
                 $category = $row['category'];
@@ -119,6 +103,7 @@ final class InventoryItemRepository extends ServiceEntityRepository
         $allCategories = InventoryCategory::cases();
 
         $fullStatistics = [];
+
         foreach ($allCategories as $category) {
             $categoryCode = $category->value;
 
@@ -201,17 +186,16 @@ final class InventoryItemRepository extends ServiceEntityRepository
     /**
      * Advanced search with multiple filters and sorting.
      *
-     * @param array<string, mixed> $criteria  Search criteria:
-     *       - query: string (search in name, inventoryNumber, serialNumber, description)
-     *       - category: InventoryCategory|string|null
-     *       - location: Location|int|null (entity or ID)
-     *       - hasLocation: bool|null (true = with location, false = without location)
-     *       - hasSerial: bool|null (true = serialNumber IS NOT NULL)
-     *       - hasSpecifications: bool|null (true = specifications IS NOT NULL AND category = 'pc')
-     *       - status: string|null (exact match on i.status field, if needed)
-     *       - balanceType: BalanceType|string|null (exact match)
-     * @param string|null          $sort      Field name (e.g., 'name', 'inventoryNumber', 'createdAt', 'category')
-     * @param string               $direction 'ASC' or 'DESC'
+     * @param array<string, mixed> $criteria Search criteria:
+     *      - query: string (search in name, inventoryNumber, serialNumber, description)
+     *      - category: InventoryCategory|string|null
+     *      - location: Location|int|null (entity or ID)
+     *      - hasLocation: bool|null (true = with location, false = without location)
+     *      - hasSerial: bool|null (true = serialNumber IS NOT NULL)
+     *      - hasSpecifications: bool|null (true = specifications IS NOT NULL AND category = 'pc')
+     *      - status: string|null (exact match on i.status field, if needed)
+     *      - balanceType: BalanceType|string|null (exact match)
+     * @param string|null          $sort     Field name (e.g., 'name', 'inventoryNumber', 'createdAt', 'category')
      *
      * @return InventoryItem[]
      */
@@ -281,6 +265,7 @@ final class InventoryItemRepository extends ServiceEntityRepository
             'createdAt',
             'category',
         ];
+
         if ($sort && in_array($sort, $allowedSortFields, true)) {
             $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
             $qb->orderBy('i.' . $sort, $direction);
@@ -304,15 +289,18 @@ final class InventoryItemRepository extends ServiceEntityRepository
     ): array {
         $allowedSort = [
             'inventoryNumber',
+            'name',
             'status',
             'serialNumber',
             'checked',
             'createdAt',
             'category',
         ];
+
         if (!\in_array($sortField, $allowedSort, true)) {
             $sortField = 'createdAt';
         }
+
         $direction = $sortDirection === 'asc' ? 'asc' : 'desc';
 
         $qb = $this->createQueryBuilder('i')
@@ -324,13 +312,44 @@ final class InventoryItemRepository extends ServiceEntityRepository
             $qb->andWhere('i.inventoryNumber LIKE :q OR i.serialNumber LIKE :q OR i.name LIKE :q')
                 ->setParameter('q', '%' . $search . '%');
         }
+
         if ($category !== null) {
             $qb->andWhere('i.category = :category')->setParameter('category', $category);
         }
+
         if ($status !== null) {
             $qb->andWhere('i.status = :status')->setParameter('status', $status);
         }
 
         return $qb->getQuery()->getResult();
     }// end findFiltered()
+
+    /**
+     * @param int[] $locationIds
+     *
+     * @return array<int, array{total: int, checked: int}>
+     */
+    public function getCountsByLocationIds(array $locationIds): array
+    {
+        $rows = $this->createQueryBuilder('ii')
+            ->select('IDENTITY(ii.location) AS locationId')
+            ->addSelect('COUNT(ii.id) AS total')
+            ->addSelect('SUM(CASE WHEN ii.checked = true THEN 1 ELSE 0 END) AS checked')
+            ->where('ii.location IN (:ids)')
+            ->setParameter('ids', $locationIds)
+            ->groupBy('ii.location')
+            ->getQuery()
+            ->getArrayResult();
+
+        $result = [];
+
+        foreach ($rows as $row) {
+            $result[(int) $row['locationId']] = [
+                'total'   => (int) $row['total'],
+                'checked' => (int) $row['checked'],
+            ];
+        }
+
+        return $result;
+    }// end getCountsByLocationIds()
 }// end class

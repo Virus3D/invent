@@ -28,46 +28,37 @@ export default class extends BaseFormController {
 
         // Начальное состояние инвентарного номера в зависимости от balanceType
         if (this.hasBalanceTypeTarget && this.hasInventoryNumberFieldTarget) {
-            const value = this.getCurrentBalanceTypeValue();
-            if (value !== null) {
-                this.setBalanceTypeState(value);
-            }
+            this.setBalanceTypeState(value);
         }
 
         // Если уже выбрана категория – подгружаем спецификации
-        if (this.currentCategoryValue && this.currentCategoryValue !== '') {
+        if (this.currentCategoryValue && this.hasSpecificationsSectionTarget) {
             this.loadCategorySpecifications(this.currentCategoryValue);
         }
 
         // Вешаем слушатель на submit формы для финальной валидации
-        if (this.hasFormTarget) {
-            this.formTarget.addEventListener('submit', (event) => {
+        const form = this.hasFormTarget ? this.formTarget : this.element.querySelector('form');
+        if (form) {
+            this.boundSubmitHandler ??= (event) => {
                 this.collectSpecifications();
+
                 if (!this.validateForm()) {
                     event.preventDefault();
                     event.stopPropagation();
                 }
-            });
+            };
+            form.addEventListener('submit', this.boundSubmitHandler);
         }
-    }
-
-    getCurrentBalanceTypeValue() {
-        // Ищем выбранный элемент (для радиокнопок)
-        const checked = this.balanceTypeTargets.find(el => el.checked);
-        if (checked) return checked.value;
-        // Если один элемент и это select
-        if (this.balanceTypeTargets.length === 1 && this.balanceTypeTargets[0].tagName === 'SELECT') {
-            return this.balanceTypeTargets[0].value;
-        }
-        return null;
     }
 
     parseSpecifications() {
         let specs = this.currentSpecificationsValue;
+
         if (typeof specs === 'string') {
             try { specs = JSON.parse(specs); } catch { specs = {}; }
         }
-        this.specifications = (Array.isArray(specs) || !specs) ? {} : specs;
+
+        this.specifications = (Array.isArray(specs) || !specs || typeof specs !== 'object') ? {} : specs;
     }
 
     onBalanceTypeChange(event) {
@@ -75,9 +66,11 @@ export default class extends BaseFormController {
     }
 
     setBalanceTypeState(value) {
+        if (!this.hasInventoryNumberFieldTarget) return;
+
         const isOnBalance = value === 'on_balance';
         const field = this.inventoryNumberFieldTarget;
-        const label = this.inventoryNumberLabelTarget;
+        const label = this.hasInventoryNumberLabelTarget ? this.inventoryNumberLabelTarget : null;
 
         if (isOnBalance) {
             field.removeAttribute('disabled');
@@ -101,15 +94,15 @@ export default class extends BaseFormController {
 
         if (newCategory === this.currentCategoryValue) return;
 
-        // Показываем индикатор загрузки
-        this.specificationsSectionTarget.innerHTML = this.loadingTemplate();
-
-        // Загружаем спецификации для новой категории
         await this.loadCategorySpecifications(newCategory);
     }
 
     // Загрузка спецификаций категории
     async loadCategorySpecifications(category) {
+        if (!this.hasSpecificationsSectionTarget) return;
+
+        this.specificationsSectionTarget.innerHTML = this.loadingTemplate();
+
         const url = this.categorySpecsUrlValue.replace('__CATEGORY__', category);
 
         await this.fetchWithFeedback(url, {
@@ -124,33 +117,29 @@ export default class extends BaseFormController {
     }
 
     restoreSpecificationValues() {
-        if (!this.specifications) return;
+        if (!this.specifications || !this.hasSpecificationsSectionTarget) return;
 
         Object.entries(this.specifications).forEach(([key, value]) => {
-            const input = document.getElementById(`spec_${key}`);
+            const input = this.specificationsSectionTarget.querySelector(`#spec_${key}`);
             if (input) input.value = value;
         });
     }
 
     // Инициализация валидации спецификаций
     initializeSpecValidation() {
+        if (!this.hasSpecificationsSectionTarget) return;
+
         this.specificationsSectionTarget
             .querySelectorAll('.spec-input')
             .forEach(input => {
-                input.addEventListener('blur', (e) => this.validateSpecField(e));
+                input.addEventListener('blur', (e) => this.validateField(e.target));
                 this.validateField(input);
             });
     }
 
-    // Валидация поля спецификации (через событие)
-    validateSpecField(event) {
-        this.validateField(event.target);
-    }
-
-    // Валидация конкретного поля
     validateField(input) {
         const isRequired = this.isFieldRequired(input);
-        const isValid = !isRequired || input.value.trim();
+        const isValid = !isRequired || input.value.trim() !== '';
 
         if (!isValid) {
             input.classList.add('is-invalid');
@@ -171,7 +160,9 @@ export default class extends BaseFormController {
 
     // Скрыть ошибку для конкретного поля
     hideFieldError(input) {
-        const errorElement = input.parentElement.querySelector('.invalid-feedback');
+        const errorElement = input.closest('.col-md-6, .col-12, .mb-3')?.querySelector('.invalid-feedback')
+            ?? input.parentElement?.querySelector('.invalid-feedback');
+
         if (errorElement) {
             errorElement.style.display = 'none';
         }
@@ -179,7 +170,9 @@ export default class extends BaseFormController {
 
     // Валидация всех полей спецификаций
     validateAllSpecifications() {
-        const inputs = this.specificationsSectionTarget?.querySelectorAll('.spec-input') || [];
+        if (!this.hasSpecificationsSectionTarget) return true;
+
+        const inputs = this.specificationsSectionTarget.querySelectorAll('.spec-input');
         return Array.from(inputs).reduce((valid, input) => this.validateField(input) && valid, true);
     }
 
@@ -204,7 +197,7 @@ export default class extends BaseFormController {
         });
 
         // Валидация спецификаций
-        if (isValid && this.specificationsSectionTarget?.querySelector('.spec-input')) {
+        if (isValid && this.hasSpecificationsSectionTarget?.querySelector('.spec-input')) {
             isValid = this.validateAllSpecifications() && isValid;
         }
 
@@ -228,13 +221,13 @@ export default class extends BaseFormController {
                 body: formData
             });
 
-            if (!response.ok) {
-                const error = await response.json();
-                throw new Error(error.message || 'Ошибка при разборе отчёта');
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok || data.success === false) {
+                throw new Error(data.message || data.error || 'Ошибка при разборе отчёта');
             }
 
-            const data = await response.json();
-            this.fillFormWithAidaData(data);
+            await this.fillFormWithAidaData(data);
 
             this.parseResultTarget.classList.remove('d-none');
             this.parseResultTarget.innerHTML = `
@@ -249,36 +242,41 @@ export default class extends BaseFormController {
         }
     }
 
-    fillFormWithAidaData(data) {
+    async fillFormWithAidaData(data) {
         // Предполагаем, что категория "Компьютер" имеет код 'computer'
         const categorySelect = this.element.querySelector('#inventory_item_category');
         if (categorySelect && categorySelect.value !== 'computer') {
             // Если категория не компьютер, можно либо сменить, либо показать сообщение
             categorySelect.value = 'computer';
             // Триггерим событие change, чтобы подгрузились спецификации для категории
-            categorySelect.dispatchEvent(new Event('change'));
+            await this.loadCategorySpecifications('computer');
         }
 
-        // Ждём, пока подгрузятся поля спецификаций (если есть задержка)
-        setTimeout(() => this.fillSpecifications(data), 300);
+        this.fillSpecifications(data);
     }
 
     fillSpecifications(data) {
         // Маппинг данных из парсера в ключи спецификаций
         const mapping = {
-            'processor': data.cpu || '',
-            'ram': data.ram_modules ? data.ram_modules.map(m => `${m.manufacturer} ${m.size} ${m.type} (${m.slot})`).join('; ') : '',
-            'storage': data.storage_devices ? data.storage_devices.map(d => `${d.model} (${d.capacity})`).join('; ') : '',
-            'graphics': data.gpu || '',
-            'motherboard': data.motherboard || '',
-            'os': data.os || '',
-            'other': data.network_address || ''
+            processor: data.cpu || '',
+            ram: Array.isArray(data.ram_modules)
+                ? data.ram_modules.map(m => `${m.manufacturer} ${m.size} ${m.type} (${m.slot})`).join('; ')
+                : '',
+            storage: Array.isArray(data.storage_devices)
+                ? data.storage_devices.map(d => `${d.model} (${d.capacity})`).join('; ')
+                : '',
+            graphics: data.gpu || '',
+            motherboard: data.motherboard || '',
+            os: data.os || '',
+            other: data.network_address || ''
         };
 
         // Обходим все input'ы спецификаций
         const specInputs = this.element.querySelectorAll('.spec-input');
+
         specInputs.forEach(input => {
             const fieldName = input.id.replace('spec_', '');
+
             if (mapping[fieldName] !== undefined) {
                 input.value = mapping[fieldName];
                 this.validateField(input);
@@ -301,12 +299,15 @@ export default class extends BaseFormController {
      */
     collectSpecifications() {
         const specData = {};
+
         this.element.querySelectorAll('.spec-input').forEach(input => {
             const key = input.getAttribute('data-spec-key');
+
             if (key && input.value.trim()) {
                 specData[key] = input.value.trim();
             }
         });
+
         if (this.hasSpecificationsFieldTarget) {
             this.specificationsFieldTarget.value = JSON.stringify(specData);
         }

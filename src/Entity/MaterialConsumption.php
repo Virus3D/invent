@@ -13,6 +13,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: MaterialConsumptionRepository::class)]
 #[ORM\HasLifecycleCallbacks]
+#[ORM\Index(columns: ['consumed_at'], name: 'idx_mc_date')]
+#[ORM\Index(columns: ['material_id', 'consumed_at'], name: 'idx_mc_mat_date')]
 class MaterialConsumption
 {
     #[ORM\Column]
@@ -63,8 +65,9 @@ class MaterialConsumption
     #[ORM\PrePersist]
     public function setCreatedAtValue(): void
     {
-        $this->createdAt = new DateTimeImmutable();
-        $this->updatedAt = new DateTimeImmutable();
+        $this->consumedAt = new DateTimeImmutable();
+        $this->createdAt  = new DateTimeImmutable();
+        $this->updatedAt  = new DateTimeImmutable();
     }// end setCreatedAtValue()
 
     #[ORM\PreUpdate]
@@ -73,7 +76,7 @@ class MaterialConsumption
         $this->updatedAt = new DateTimeImmutable();
     }// end setUpdatedAtValue()
 
-    public function getId(): int
+    public function getId(): ?int
     {
         return $this->id;
     }// end getId()
@@ -83,7 +86,7 @@ class MaterialConsumption
         $this->material = $material;
     }// end setMaterial()
 
-    public function getMaterial(): Material
+    public function getMaterial(): ?Material
     {
         return $this->material;
     }// end getMaterial()
@@ -158,10 +161,10 @@ class MaterialConsumption
         return $this->comment;
     }// end getComment()
 
-    public function getCreateAt(): DateTimeImmutable
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
-    }// end getCreateAt()
+    }// end getCreatedAt()
 
     public function getUpdatedAt(): DateTimeImmutable
     {

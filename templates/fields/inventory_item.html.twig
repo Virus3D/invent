@@ -7,7 +7,7 @@
             {% set spec_labels = {} %}
             {% for key, value in item.specifications %}
                 {% if value %}
-                    {% set label = ('inventory_item.spec_labels.' ~ key)|default(key|replace({'_': ' '})|title)|trans %}
+                    {% set label = ('inventory_item.spec_labels.' ~ key)|trans(domain: 'messages') %}
                     {% set spec_labels = spec_labels|merge({(key): label}) %}
                 {% endif %}
             {% endfor %}
@@ -15,16 +15,16 @@
                 {{ stimulus_controller('popover', {
                     specs: item.specifications|json_encode,
                     labels: spec_labels|json_encode,
-                    title: 'inventory_item.show.specifications'|trans,
+                    title: 'inventory_item.specifications'|trans(domain: 'messages'),
                     placement: 'right',
                     trigger: 'click hover',
-                    emptyMessage: 'inventory_item.no_specifications'|trans
+                    emptyMessage: 'inventory_item.no_specifications'|trans(domain: 'messages')
                 }) }}
                 {{ stimulus_target('popover', 'trigger') }}
                 {{ stimulus_action('popover', 'connect') }}
-                data-specs-empty="{{ 'inventory_item.no_specifications'|trans }}"
+                data-specs-empty="{{ 'inventory_item.no_specifications'|trans(domain: 'messages') }}"
                 style="cursor: pointer; border-bottom: 1px dashed #6c757d;"
-                title="{{ 'inventory_item.show.click_for_details'|trans }}">
+                title="{{ 'inventory_item.click_for_details'|trans(domain: 'messages') }}">
                 {{ item.name }}
             </span>
             {% else %}

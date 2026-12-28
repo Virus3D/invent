@@ -25,14 +25,17 @@ final class MovementLogRepository extends ServiceEntityRepository
      *
      * @return array<MovementLog>
      */
-    public function findByItem(int $itemId): array
+    public function findByItem(int $itemId, int $limit = 20): array
     {
         return $this->createQueryBuilder('m')
             ->leftJoin('m.fromLocation', 'fl')
+            ->addSelect('fl')
             ->leftJoin('m.toLocation', 'tl')
+            ->addSelect('tl')
             ->where('m.inventoryItem = :itemId')
             ->setParameter('itemId', $itemId)
             ->orderBy('m.movedAt', 'DESC')
+            ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
     }// end findByItem()
@@ -42,7 +45,7 @@ final class MovementLogRepository extends ServiceEntityRepository
      *
      * @return array<MovementLog>
      */
-    public function findByFurniture(int $furnitureId): array
+    public function findByFurniture(int $furnitureId, int $limit = 20): array
     {
         return $this->createQueryBuilder('m')
             ->leftJoin('m.fromLocation', 'fl')
@@ -50,6 +53,7 @@ final class MovementLogRepository extends ServiceEntityRepository
             ->where('m.furniture = :furnitureId')
             ->setParameter('furnitureId', $furnitureId)
             ->orderBy('m.movedAt', 'DESC')
+            ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
     }// end findByFurniture()

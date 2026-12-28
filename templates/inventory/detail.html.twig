@@ -31,7 +31,7 @@
                         {% for key, value in item.specifications %}
                             {% if value %}
                                 <div class="col-md-6 mb-2">
-                                    <small class="text-muted">{{ ('inventory_item.spec_labels.' ~ key)|default(key|replace({'_': ' '})|title)|trans }}:</small>
+                                    <small class="text-muted">{{ ('inventory_item.spec_labels.' ~ key)|trans }}:</small>
                                     <br><strong>{{ value }}</strong>
                                 </div>
                             {% endif %}

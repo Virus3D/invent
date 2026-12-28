@@ -37,14 +37,17 @@ final class SoftwareLicenseCrudController extends AbstractCrudController
      */
     public function configureFields(string $pageName): iterable
     {
-        yield TextField::new('name')->setColumns(12);
-        yield TextField::new('licenseKey')->setColumns(12);
-        yield DateField::new('startDate')->setColumns(6);
-        yield DateField::new('endDate')
-            ->setColumns(6)
-            ->setHelp('entities.' . $this->getEntityFqcn() . '.properties.endDate_help')
+        yield TextField::new('name')->setColumns(6)
+            ->setFormTypeOption('attr.placeholder', 'placeholder.SoftwareLicense.name');
+        yield TextField::new('licenseKey')->setColumns(6)
+            ->setFormTypeOption('attr.placeholder', 'placeholder.SoftwareLicense.licenseKey');
+        yield DateField::new('startDate')->setColumns(3);
+        yield DateField::new('endDate')->setColumns(3)
+            ->setHelp('help.SoftwareLicense.endDate')
             ->setTemplatePath('fields/license_end_date.html.twig');
-        yield AssociationField::new('location');
+        yield AssociationField::new('location')->setColumns(6)
+            ->setFormTypeOption('attr.placeholder', 'placeholder.SoftwareLicense.location');
+        ;
         yield BooleanField::new('valid');
         yield DateField::new('createdAt')->onlyOnDetail();
         yield DateField::new('updatedAt')->onlyOnDetail();
