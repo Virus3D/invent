@@ -28,7 +28,7 @@ export default class extends BaseFormController {
 
         // Начальное состояние инвентарного номера в зависимости от balanceType
         if (this.hasBalanceTypeTarget && this.hasInventoryNumberFieldTarget) {
-            this.setBalanceTypeState(value);
+            this.setBalanceTypeState(this.balanceTypeTarget.value);
         }
 
         // Если уже выбрана категория – подгружаем спецификации

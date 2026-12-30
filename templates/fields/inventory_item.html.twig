@@ -15,7 +15,7 @@
                 {{ stimulus_controller('popover', {
                     specs: item.specifications|json_encode,
                     labels: spec_labels|json_encode,
-                    title: 'inventory_item.specifications'|trans(domain: 'messages'),
+                    title: 'inventory_item.specifications.title'|trans(domain: 'messages'),
                     placement: 'right',
                     trigger: 'click hover',
                     emptyMessage: 'inventory_item.no_specifications'|trans(domain: 'messages')
