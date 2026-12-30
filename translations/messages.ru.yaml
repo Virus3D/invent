@@ -83,6 +83,10 @@ inventory_item:
     dimensions: "Размеры"
     weight: "Вес"
     assembly_required: "Требуется сборка"
+  type:
+    fixed_asset: "Основное средство"
+    tool: "Инструмент"
+    material: "Материал"
 
 location:
   all: "Местоположений"

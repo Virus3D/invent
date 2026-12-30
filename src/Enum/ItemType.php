@@ -23,7 +23,7 @@ enum ItemType: string implements TranslatableInterface
     {
         return $translator->trans(
             "inventory_item.type.{$this->value}",
-            domain: 'inventory',
+            domain: 'messages',
             locale: $locale
         );
     }// end trans()
